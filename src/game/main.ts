@@ -31,6 +31,7 @@ import {
   type LootSource,
 } from "../sim/sim";
 import { parseSave, restore, SAVE_KEY, LEGACY_KEYS, serialize } from "../sim/save";
+import { dayZeroLeft } from "../sim/dayzero";
 import {
   aliveZombies,
   damagePlayer,
@@ -228,6 +229,12 @@ const waterFill = document.getElementById("waterfill");
 const heatFill = document.getElementById("heatfill");
 const stamFill = document.getElementById("stamfill");
 const statusLine = document.getElementById("statusline");
+const dzLeftEl = document.getElementById("dzleft");
+const dzObjEl = document.getElementById("dzobj");
+const downedEl = document.getElementById("downed");
+const downCountEl = document.getElementById("downcount");
+const downTourBtn = document.getElementById("downtour") as HTMLButtonElement | null;
+const downBandBtn = document.getElementById("downband") as HTMLButtonElement | null;
 const weatherEl = document.getElementById("weather");
 const wNameEl = document.getElementById("wname");
 const wAmmoEl = document.getElementById("wammo");
@@ -481,7 +488,21 @@ function start(ctx: CanvasRenderingContext2D): void {
       hpFill.style.width = `${(pct * 100).toFixed(1)}%`;
       hpFill.style.background = pct > 0.55 ? "#7fae62" : pct > 0.28 ? "#d9b45a" : "#c8554a";
     }
-    if (hpNum) hpNum.textContent = `${Math.max(0, Math.round(state.player.hp))}`;
+    if (hpNum) hpNum.textContent = `${(state.player.blood / 1000).toFixed(1)} L`;
+    if (dzObjEl) dzObjEl.textContent = state.dayZero.objective;
+    if (dzLeftEl) {
+      const left = dayZeroLeft(state.dayZero, state.clock);
+      dzLeftEl.textContent = left > 0 ? `${Math.ceil(left)} min` : "10:00";
+    }
+    if (downedEl) {
+      const on = state.downed && !state.dead;
+      downedEl.classList.toggle("on", on);
+      if (on && downCountEl) downCountEl.textContent = `${Math.max(0, Math.ceil(state.downT))}`;
+      if (downTourBtn) {
+        downTourBtn.disabled = (state.inventory.tourniquet ?? 0) <= 0;
+        downTourBtn.textContent = `GARROT (${state.inventory.tourniquet ?? 0})`;
+      }
+    }
     const v = state.vitals;
     if (foodFill) foodFill.style.width = `${v.food.toFixed(1)}%`;
     if (waterFill) waterFill.style.width = `${v.water.toFixed(1)}%`;
@@ -2266,6 +2287,21 @@ function start(ctx: CanvasRenderingContext2D): void {
   wireUse(bandageBtn, "bandage");
   wireUse(medsBtn, "meds");
 
+  if (downTourBtn) {
+    downTourBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (applyTourniquet(state)) showToast("Garrot posé");
+      refreshHud();
+    });
+  }
+  if (downBandBtn) {
+    downBandBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (useBandage(state)) showToast("Pansement posé");
+      refreshHud();
+    });
+  }
+
   if (attackBtn) {
     attackBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -2274,7 +2310,7 @@ function start(ctx: CanvasRenderingContext2D): void {
   }
 
   if (showDiag) {
-    (window as unknown as { __minidaiz?: unknown }).__minidaiz = {
+    (window as unknown as { __zill?: unknown }).__zill = {
       get state() {
         return state;
       },

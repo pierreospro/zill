@@ -29,7 +29,7 @@ export interface WeaponInstance {
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   pistol: {
     id: "pistol",
-    name: "Makarov",
+    name: "Pistolet Ruby",
     ammo: "pistolAmmo",
     damage: 26,
     pellets: 1,
@@ -43,7 +43,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   smg: {
     id: "smg",
-    name: "MP5",
+    name: "MAT-49",
     ammo: "pistolAmmo",
     damage: 17,
     pellets: 1,
@@ -57,7 +57,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   rifle: {
     id: "rifle",
-    name: "Hunting Rifle",
+    name: "Carabine de chasse",
     ammo: "rifleAmmo",
     damage: 62,
     pellets: 1,
@@ -71,7 +71,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   carbine: {
     id: "carbine",
-    name: "SKS Carbine",
+    name: "Carabine .22 LR",
     ammo: "rifleAmmo",
     damage: 44,
     pellets: 1,
@@ -85,7 +85,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   shotgun: {
     id: "shotgun",
-    name: "Pump Shotgun",
+    name: "Fusil à double canon",
     ammo: "shells",
     damage: 13,
     pellets: 6,
@@ -108,9 +108,9 @@ export const WEAPON_ITEM: Record<string, WeaponId> = {
 };
 
 export const ATTACHMENT_NAME: Record<AttachmentId, string> = {
-  scope: "Scope",
-  suppressor: "Suppressor",
-  extMag: "Extended Mag",
+  scope: "Lunette",
+  suppressor: "Silencieux",
+  extMag: "Chargeur étendu",
 };
 
 export function isWeaponItem(id: string): boolean {

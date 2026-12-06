@@ -7,11 +7,11 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="MiniDaiZ" />
+    <meta name="apple-mobile-web-app-title" content="Project Zill" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <title>MiniDaiZ</title>
+    <title>Project Zill — 1998</title>
     <style>
       :root { color-scheme: dark; --panel: rgba(13, 17, 16, 0.66); --line: rgba(232, 226, 212, 0.14); --ink: #ece6d8; --dim: #9aa39b; --accent: #f0c463; }
       * { box-sizing: border-box; }
@@ -42,6 +42,30 @@
       #readout { align-self: flex-start; min-width: 112px; }
       #readout .row1 { display: flex; gap: 6px; align-items: baseline; }
       #biome { font-weight: 600; color: #e9e2cf; letter-spacing: 0.02em; }
+
+      #dz { width: 158px; padding: 7px 9px; border-left: 2px solid rgba(200,85,74,0.75); }
+      #dz .dzrow { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+      #dz .dzrow b { font-size: 11px; color: #e8b6a4; letter-spacing: 0.04em; }
+      #dz .dzrow span { font-size: 8.5px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.09em; }
+      #dzobj { font-size: 10.5px; line-height: 1.32; color: #ded7c6; margin-top: 3px; }
+
+      #downed {
+        position: absolute; inset: 0; display: none; place-items: center; z-index: 9;
+        background: radial-gradient(circle at 50% 55%, rgba(96,10,10,0.18), rgba(24,2,2,0.82) 78%);
+        pointer-events: auto;
+      }
+      #downed.on { display: grid; animation: downpulse 2.4s ease-in-out infinite; }
+      @keyframes downpulse { 0%,100% { background-color: rgba(40,0,0,0.16); } 50% { background-color: rgba(96,8,8,0.30); } }
+      #downed .dbox { text-align: center; padding: 18px 22px; max-width: 340px; }
+      #downed h2 { margin: 0; font-size: 22px; letter-spacing: 0.22em; color: #f0c4b8; text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
+      #downed p { margin: 8px 0 14px; font-size: 12px; color: #d8c8c0; }
+      #downed p b { font-size: 20px; color: #ffd9a8; font-variant-numeric: tabular-nums; }
+      #downed button {
+        pointer-events: auto; cursor: pointer; font: inherit; color: #1a1a12; border: none;
+        border-radius: 9px; padding: 12px 18px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+        background: rgba(240,196,99,0.95); margin: 0 5px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      }
+      #downed button.ghost { background: rgba(232,226,212,0.14); color: #ece6d8; border: 1px solid rgba(232,226,212,0.3); }
 
       #vitals { width: 158px; display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; }
       .bar-row { display: flex; gap: 6px; align-items: center; }
@@ -504,14 +528,28 @@
           <div class="dim" id="coords">0, 0</div>
         </div>
 
+        <div class="panel" id="dz">
+          <div class="dzrow"><b id="dzleft">360 min</b><span>fermeture 10 h</span></div>
+          <div id="dzobj">Prenez vos affaires. Sortez avant le jour.</div>
+        </div>
+
         <div class="panel" id="vitals">
-          <div class="bar-row"><span class="k">BLOOD</span><div class="bar"><i id="hpfill"></i></div><span id="hpnum">100</span></div>
-          <div class="bar-row"><span class="k">FD</span><div class="bar"><i id="foodfill"></i></div></div>
-          <div class="bar-row"><span class="k">WT</span><div class="bar"><i id="waterfill"></i></div></div>
-          <div class="bar-row"><span class="k">HT</span><div class="bar"><i id="heatfill"></i></div></div>
-          <div class="bar-row"><span class="k">ST</span><div class="bar"><i id="stamfill"></i></div></div>
+          <div class="bar-row"><span class="k">SANG</span><div class="bar"><i id="hpfill"></i></div><span id="hpnum">5.5 L</span></div>
+          <div class="bar-row"><span class="k">FAIM</span><div class="bar"><i id="foodfill"></i></div></div>
+          <div class="bar-row"><span class="k">SOIF</span><div class="bar"><i id="waterfill"></i></div></div>
+          <div class="bar-row"><span class="k">CHD</span><div class="bar"><i id="heatfill"></i></div></div>
+          <div class="bar-row"><span class="k">END</span><div class="bar"><i id="stamfill"></i></div></div>
           <div class="bar-row"><span class="k">XP</span><div class="bar xp"><i id="xpfill"></i></div></div>
           <div id="statusline"></div>
+        </div>
+      </div>
+
+      <div id="downed">
+        <div class="dbox">
+          <h2>À TERRE</h2>
+          <p>Vous perdez votre sang. Il vous reste <b id="downcount">90</b> s.</p>
+          <button id="downtour" type="button">GARROT</button>
+          <button id="downband" class="ghost" type="button">PANSEMENT</button>
         </div>
       </div>
 
@@ -687,42 +725,50 @@
         <div id="helpsheet" role="dialog" aria-modal="true" aria-labelledby="helptitle">
           <div id="helphead">
             <div>
-              <h2 id="helptitle">How to survive</h2>
-              <div class="sub">Loot, stay warm, keep moving. Death is permanent.</div>
+              <h2 id="helptitle">Jour Zéro</h2>
+              <div class="sub">4 h — 10 h. Fouillez, soignez, tenez. La mort est définitive.</div>
             </div>
-            <button id="helpclose" type="button" aria-label="Close help">&#215;</button>
+            <button id="helpclose" type="button" aria-label="Fermer l'aide">&#215;</button>
           </div>
           <div id="helpbody">
             <div class="help-sec">
-              <h3>Controls</h3>
-              <p><kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> or click fire &middot; <kbd>J</kbd> melee &middot; <kbd>R</kbd> reload &middot; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> guns</p>
-              <p><kbd>E</kbd> interact &middot; <kbd>I</kbd> bag &middot; <kbd>Z</kbd> eat &middot; <kbd>X</kbd> drink &middot; <kbd>C</kbd> bandage &middot; <kbd>V</kbd> meds &middot; <kbd>B</kbd> build &middot; <kbd>K</kbd> craft &middot; <kbd>T</kbd> drive</p>
-              <p><kbd>P</kbd> map &middot; <kbd>H</kbd> help &middot; <kbd>L</kbd> flashlight &middot; <kbd>M</kbd> mute &middot; <kbd>Esc</kbd> close menus</p>
-              <p>On a phone: left thumb walks, right thumb aims and fires, Action does whatever the prompt says.</p>
+              <h3>La matinée</h3>
+              <p>Vous vous réveillez à 4 h. À 8 h, la route d'Elbeuf amène la première vague. À 10 h, la gendarmerie ferme le barrage : c'est la fin de la journée. Le bandeau en haut à gauche vous donne l'heure et l'objectif.</p>
+              <p>Personne ne viendra. Les voisins partent, la radio se tait, et ce qui marche dans la rue ne s'arrête pas quand on l'appelle.</p>
             </div>
             <div class="help-sec">
-              <h3>Survival</h3>
+              <h3>Commandes</h3>
+              <p>Pouce gauche : marcher. Pouce droit : viser et tirer. Bouton Action : ce que le prompt indique.</p>
+              <p>Barre rapide : Soigner, Recharger, Mêlée, Action, Sac, Plus (manger, boire, médicaments, construire, carte, lampe).</p>
+              <p>Clavier, pour tester sur ordinateur : <kbd>WASD</kbd> marcher &middot; <kbd>Shift</kbd> courir &middot; <kbd>Espace</kbd> tirer &middot; <kbd>J</kbd> mêlée &middot; <kbd>R</kbd> recharger &middot; <kbd>E</kbd> interagir &middot; <kbd>I</kbd> sac &middot; <kbd>C</kbd> pansement &middot; <kbd>B</kbd> construire &middot; <kbd>P</kbd> carte.</p>
+            </div>
+            <div class="help-sec">
+              <h3>Le sang</h3>
               <ul>
-                <li>Food and water drain all day. Eat and drink before the bars run dry.</li>
-                <li>Warmth falls at night and in rain. Stand by a fire or sleep in the camper.</li>
-                <li>Damage is blood loss. Open the bag to read your blood volume, see which limb is wounded and strap a tourniquet on arms or legs.</li>
-                <li>Bandage bleeding early. Antibiotics cut infection before it spreads.</li>
-                <li>Seasons turn every day: winter burns warmth and food, summer burns water.</li>
-                <li>Open containers and bodies, then take what you need. Your bag has limited room.</li>
-                <li>Shots are loud and draw the infected. Melee is quiet but costs stamina.</li>
+                <li>Il n'y a pas de barre de vie : votre vie est du sang, en litres. 5,5 L au départ.</li>
+                <li>Une plaie ordinaire suinte. Une artère sectionnée vide : quelques secondes, pas quelques minutes.</li>
+                <li>Le garrot s'applique sur les bras et les jambes. Il arrête tout, mais posé trop longtemps il tue le membre.</li>
+                <li>Un pansement arrête une plaie simple. Les antibiotiques freinent l'infection d'une morsure.</li>
+                <li>À 12 de vie, vous tombez. Vous avez 90 secondes pour vous garrotter et vous relever, sinon vous mourrez là.</li>
               </ul>
             </div>
             <div class="help-sec">
-              <h3>Getting stronger</h3>
-              <p>You earn XP by surviving days, discovering places, killing infected, building and cooking. Each level gives a permanent perk: health, stamina, carry room, damage and armor.</p>
+              <h3>Tenir</h3>
+              <ul>
+                <li>La faim et la soif descendent toute la journée. Mangez avant que la barre ne soit vide.</li>
+                <li>La chaleur tombe la nuit et sous la pluie. Un feu, ou la caravane.</li>
+                <li>Les coups de feu s'entendent loin. La mêlée est silencieuse mais coûte de l'endurance.</li>
+                <li>Fouillez les placards et les corps. Le sac est petit : choisissez.</li>
+                <li>Barricadez une porte avant 8 h. Une barricade tient, mais pas indéfiniment.</li>
+              </ul>
             </div>
             <div class="help-sec">
-              <h3>Base and travel</h3>
-              <p>The camper at camp is your mobile base: drive it, sleep in it, cook, refill water and store loot. Towns hold shops, clinics, police stations and military posts with better gear.</p>
-              <p>Towns are not empty. Settlers walk between their homes and work. Put down raiders to earn their trust, then ask one to travel and fight with you. Weld scrap plates onto the camper to survive crashes and run-downs.</p>
+              <h3>Apprendre</h3>
+              <p>Vous gagnez de l'expérience en survivant, en découvrant des lieux, en tuant, en construisant et en cuisinant. Chaque niveau donne un avantage permanent : santé, endurance, place dans le sac, dégâts, armure.</p>
+              <p>Les habitants ne sont pas tous des figurants. Certains se battent, certains fuient, certains se rendent. Les bourgades ont des commerces, une pharmacie, la gendarmerie, un garage.</p>
             </div>
           </div>
-          <button id="helpok" type="button">Got it</button>
+          <button id="helpok" type="button">Compris</button>
         </div>
       </div>
 

@@ -18,7 +18,17 @@ export interface Wound {
   zone: number;
   sev: number;
   tourniquet: number;
+  /** A torn artery: bleeds in seconds, not minutes. Only a tourniquet stops it. */
+  arterial?: boolean;
 }
+
+/**
+ * An artery does not bleed like a cut. At ~1.9-3.3 hp/s (≈105-180 mL/s) a
+ * femoral hit empties a person in under a minute — the tourniquet is the whole
+ * mechanic, and the 90-second downed window is the time it buys you.
+ */
+export const ARTERY_HP_PER_SEC = 1.45;
+
 
 export function bloodMax(s: GameState): number {
   return s.player.maxHp * BLOOD_UNITS;
@@ -63,16 +73,34 @@ export function syncWounds(s: GameState): void {
   s.vitals.bleeding = Math.max(0, Math.min(3, total));
 }
 
-export function addWound(s: GameState, zone: number, sev = 1): void {
+export function addWound(s: GameState, zone: number, sev = 1, arterial = false): void {
   const existing = s.player.wounds.find((w) => w.zone === zone);
-  if (existing) existing.sev = Math.min(3, existing.sev + sev);
-  else s.player.wounds.push({ zone, sev: Math.min(3, sev), tourniquet: 0 });
+  if (existing) {
+    existing.sev = Math.min(3, existing.sev + sev);
+    if (arterial) existing.arterial = true;
+  } else s.player.wounds.push({ zone, sev: Math.min(3, sev), tourniquet: 0, arterial });
   while (s.player.wounds.length > 6) s.player.wounds.shift();
   syncWounds(s);
-  if (sev > 0 && !s.player.wounds.some((w) => w.tourniquet > 0 && w.zone === zone)) {
+  if (arterial) {
+    s.notices.push(`Arterial! ${WOUND_ZONES[zone] ?? "body"} — tourniquet now`);
+    s.vitals.bleeding = Math.max(s.vitals.bleeding, 3);
+  } else if (sev > 0 && !s.player.wounds.some((w) => w.tourniquet > 0 && w.zone === zone)) {
     s.notices.push(`Wounded: ${WOUND_ZONES[zone] ?? "body"}`);
   }
 }
+
+/** True while any untourniqueted arterial wound is open. */
+export function arterialOpen(s: GameState): boolean {
+  return s.player.wounds.some((w) => w.arterial && w.sev > 0 && w.tourniquet <= 0);
+}
+
+/** Zones that still need a tourniquet, worst first. */
+export function arterialZones(s: GameState): number[] {
+  return s.player.wounds
+    .filter((w) => w.arterial && w.sev > 0 && w.tourniquet <= 0)
+    .map((w) => w.zone);
+}
+
 
 export function stopBleeding(s: GameState): void {
   for (const w of s.player.wounds) {
@@ -225,7 +253,7 @@ function warn(s: GameState, bit: number, text: string, low: boolean): void {
 
 export function updateVitals(s: GameState, w: World, dt: number): void {
   const v = s.vitals;
-  const hours = (dt * 2) / 60;
+  const hours = (dt * 0.4) / 60;
   const night = nightNow(s.clock);
   const weather = weatherAt(s.seed, s.day);
 
@@ -253,19 +281,26 @@ export function updateVitals(s: GameState, w: World, dt: number): void {
 
   let bleedSeverity = 0;
   let tourniquetPenalty = 0;
+  let arteryRate = 0;
   for (const wound of s.player.wounds) {
     if (wound.sev <= 0) continue;
     if (wound.tourniquet > 0) {
       wound.tourniquet += dt;
-      if (wound.tourniquet > 220) tourniquetPenalty += 1;
+      const limit = wound.arterial ? 150 : 220;
+      if (wound.tourniquet > limit) tourniquetPenalty += 1;
       continue;
     }
     bleedSeverity += wound.sev;
+    if (wound.arterial) arteryRate += ARTERY_HP_PER_SEC + wound.sev * 0.5;
   }
   if (bleedSeverity !== v.bleeding) v.bleeding = Math.min(3, bleedSeverity);
   if (bleedSeverity > 0) {
     applyDamage(s, Math.min(3, bleedSeverity) * 0.22 * dt, "Blood loss");
     if (s.ticks % 45 === 0) s.bloodDrops = Math.min(3, s.bloodDrops + 1);
+  }
+  if (arteryRate > 0) {
+    applyDamage(s, arteryRate * dt, "Arterial bleeding");
+    s.bloodDrops = 3;
   }
   if (tourniquetPenalty > 0) {
     applyDamage(s, tourniquetPenalty * 0.06 * dt, "A tourniquet was left on too long");

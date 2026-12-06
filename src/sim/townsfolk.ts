@@ -26,29 +26,29 @@ export interface Folk {
 }
 
 const FIRST: Record<Profession, string[]> = {
-  farmer: ["Tomas", "Henri", "Bram", "Otto"],
-  shopkeeper: ["Marie", "Elise", "Nora", "Sabine"],
-  fisher: ["Gil", "Rudy", "Piet", "Ansel"],
-  handyman: ["Durk", "Bolt", "Marek"],
-  gunsmith: ["Kessler", "Vane"],
-  medic: ["Doctor Stein", "Sister Ada"],
-  apothecary: ["Yvette", "Ilse"],
-  innkeeper: ["Berthe", "Greta"],
-  guard: ["Sergeant Cole", "Deputy Rask"],
-  elder: ["Old Willem"],
+  farmer: ["Michel", "Thierry", "Didier", "Jean-Pierre"],
+  shopkeeper: ["Sandrine", "Nathalie", "Christelle", "Sylvie"],
+  fisher: ["Fabrice", "Patrick", "Hervé", "Christophe"],
+  handyman: ["Karim", "Jean-Luc", "Monique"],
+  gunsmith: ["Girard", "Mercier"],
+  medic: ["Docteur Martin", "Sœur André"],
+  apothecary: ["Valérie", "Fournier"],
+  innkeeper: ["Séverine", "Muriel"],
+  guard: ["Gendarme Petit", "Adjudant Lefèvre"],
+  elder: ["Vieux Moreau"],
 };
 
 const PROF_LABEL: Record<Profession, string> = {
-  farmer: "farmer",
-  shopkeeper: "shopkeeper",
-  fisher: "fisher",
-  handyman: "handyman",
-  gunsmith: "gunsmith",
-  medic: "medic",
-  apothecary: "apothecary",
-  innkeeper: "innkeeper",
-  guard: "guard",
-  elder: "elder",
+  farmer: "fermier",
+  shopkeeper: "commerçant",
+  fisher: "pêcheur",
+  handyman: "bricoleur",
+  gunsmith: "armurier",
+  medic: "médecin",
+  apothecary: "pharmacien",
+  innkeeper: "aubergiste",
+  guard: "gendarme",
+  elder: "ancien",
 };
 
 const KEEPER_OF: Partial<Record<string, Profession>> = {
@@ -256,48 +256,48 @@ export function addFriendship(
 }
 
 export function friendTitle(v: number): string {
-  if (v >= 80) return "close friend";
-  if (v >= 50) return "friend";
-  if (v >= 20) return "acquaintance";
-  if (v > 0) return "stranger who knows your name";
-  return "stranger";
+  if (v >= 80) return "ami proche";
+  if (v >= 50) return "ami";
+  if (v >= 20) return "connaissance";
+  if (v > 0) return "villageois qui connaît ton nom";
+  return "inconnu";
 }
 
 const CHATTER: Record<Profession, string[]> = {
   farmer: [
-    "Soil's good this year. If the rain holds, I'll have wheat for weeks.",
-    "I bring in about fifty bundles a day. Buy them all and that's your lot till tomorrow.",
-    "My wife runs the stand. I'm out in the field before the sun.",
+    "La terre est bonne cette année. Si la pluie tient, j'ai du blé pour des semaines.",
+    "Je rentre une cinquantaine de gerbes par jour. Achète tout et tu attends demain.",
+    "Ma femme tient le stand. Moi, je suis aux champs avant le soleil.",
   ],
   shopkeeper: [
-    "Shelves are thin. Everything comes from someone in this town.",
-    "If you want more than I've got, find me more suppliers. Or a better season.",
-    "Cash only, friend. Gold, not promises.",
+    "Les rayons se vident. Tout vient de quelqu'un du bourg.",
+    "Si tu en veux plus que j'en ai, trouve-moi des fournisseurs. Ou une meilleure saison.",
+    "Espèces seulement. Des billets, pas des promesses.",
   ],
   fisher: [
-    "Water's cold, but the nets are full.",
-    "Come back in winter and you'll pay double for a fish.",
-    "The lake feeds us. Don't foul it.",
+    "L'eau est froide, mais les filets sont pleins.",
+    "Reviens en hiver, le poisson te coûtera le double.",
+    "C'est la Seine qui nous nourrit. Ne la salis pas.",
   ],
   handyman: [
-    "I can sell you nails, but I won't come hold the hammer.",
-    "Planks, scrap, tape. That's a house if you're patient.",
+    "Je te vends des clous, mais je ne viens pas tenir le marteau.",
+    "Planches, ferraille, scotch. Avec de la patience, ça fait une maison.",
   ],
   gunsmith: [
-    "Ammo's priced by the round. Always has been.",
-    "You want the rifle? You want to pay for it, too.",
+    "Les cartouches se paient à l'unité. Ça a toujours été comme ça.",
+    "Tu veux la carabine ? Tu la paies aussi.",
   ],
   medic: [
-    "Bandages are cheap. Don't wait until you need them to buy them.",
-    "I patch what I can. The rest is luck.",
+    "Les pansements ne coûtent rien. N'attends pas d'en avoir besoin.",
+    "Je recouds ce que je peux. Le reste, c'est la chance.",
   ],
-  apothecary: ["Antibiotics are worth more than gold, and I price them like it."],
+  apothecary: ["Les antibiotiques valent plus que de l'or, et je les vends à ce prix."],
   innkeeper: [
-    "A bed's twenty-two gold. Friends of mine sleep free.",
-    "No trouble under my roof. Understand?",
+    "Une chambre, c'est vingt-deux francs. Mes amis dorment gratis.",
+    "Pas de grabuge sous mon toit. Compris ?",
   ],
-  guard: ["Town's quiet. Keep it that way.", "Zombies don't come in here. You, I'm less sure about."],
-  elder: ["This town was four hundred people once. Now count the roofs.", "Buy land, boy. Land doesn't rot."],
+  guard: ["Le bourg est calme. Qu'il le reste.", "Les morts n'entrent pas ici. Toi, j'hésite encore."],
+  elder: ["Ce bourg comptait quatre cents âmes. Compte les toits, maintenant.", "Achète de la terre, gamin. La terre ne pourrit pas."],
 };
 
 export function chatter(f: Folk, clock: number): string {

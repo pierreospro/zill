@@ -440,7 +440,9 @@ export function damagePlayer(
     if (roll < 0.34) {
       const pick = hash2(s.ticks, Math.imul(fromY | 0, 5), s.seed ^ 0x51);
       const zone = pick < 0.1 ? 0 : pick < 0.44 ? 1 : pick < 0.62 ? 2 : pick < 0.78 ? 3 : pick < 0.89 ? 4 : 5;
-      addWound(s, zone, roll < 0.09 ? 2 : 1);
+      // One bite in eight takes a limb artery. Only a tourniquet saves that.
+      const arterial = zone >= 2 && hash2(s.ticks, Math.imul(fromX | 0, 13) ^ 0xa5, s.seed ^ 0x7f) < 0.12;
+      addWound(s, zone, roll < 0.09 ? 2 : 1, arterial);
     }
     addInfection(s, 4 + hash2(s.ticks, Math.imul(fromX | 0, 3), s.seed ^ 0x99) * 7);
   }
@@ -453,6 +455,8 @@ export function useBandage(s: GameState): boolean {
 
 function trySpawn(s: GameState, w: World): void {
   const p = s.player;
+  // Before the first wave the street is quiet: the horde comes on the beat.
+  if (s.dayZero.active && s.dayZero.waves === 0 && s.clock >= 230 && s.clock < 370) return;
   const night = nightNow(s.clock);
   const target = night > 0.5 ? NIGHT_TARGET : DAY_TARGET;
   if (aliveZombies(s) >= target || s.zombies.length >= ZOMBIE_MAX) return;

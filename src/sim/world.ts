@@ -111,24 +111,24 @@ export type BuildingKind =
   | "military";
 
 export const BUILDING_NAME: Record<BuildingKind, string> = {
-  house: "House",
-  apartment: "Apartment",
-  cabin: "Cabin",
-  shop: "Shop",
-  pharmacy: "Pharmacy",
-  clinic: "Clinic",
-  police: "Police Station",
-  school: "School",
-  church: "Church",
-  cafe: "Cafe",
-  diner: "Diner",
-  hardware: "Hardware Store",
-  gunShop: "Gun Shop",
+  house: "Maison",
+  apartment: "Immeuble",
+  cabin: "Chalet",
+  shop: "Supermarché",
+  pharmacy: "Pharmacie",
+  clinic: "Cabinet médical",
+  police: "Gendarmerie",
+  school: "Lycée",
+  church: "Église",
+  cafe: "Café du Port",
+  diner: "Bistrot",
+  hardware: "Quincaillerie",
+  gunShop: "Armurerie",
   garage: "Garage",
-  warehouse: "Warehouse",
-  barn: "Barn",
-  office: "Office",
-  military: "Military Post",
+  warehouse: "Entrepôt",
+  barn: "Grange",
+  office: "Bureau",
+  military: "Poste militaire",
 };
 
 export interface Building {
@@ -267,13 +267,13 @@ export function nearbyPropIndices(w: World, x: number, y: number, radius: number
 }
 
 const POI_NAME: Record<PoiKind, string> = {
-  camp: "Survivor Camp",
-  convoy: "Crashed Convoy",
-  ruin: "Old Ruins",
-  farm: "Abandoned Farm",
-  hunt: "Hunting Camp",
-  drop: "Supply Drop",
-  town: "Town",
+  camp: "Campement",
+  convoy: "Convoi accidenté",
+  ruin: "Vieilles ruines",
+  farm: "Ferme",
+  hunt: "Camp de chasse",
+  drop: "Largage",
+  town: "Bourg",
 };
 
 const POI_RADIUS: Record<PoiKind, number> = {
@@ -874,12 +874,12 @@ export function generateWorld(seed: number): World {
   }
 
   const TOWN_ANCHORS: Array<[number, number, string]> = [
-    [-250, -210, "Riverside"],
-    [275, -185, "Millbrook"],
-    [-235, 250, "Ashford"],
-    [245, 235, "Greenfield"],
-    [35, -330, "Blackpine"],
-    [-320, 20, "Fairview"],
+    [-250, -210, "Saint-Aubin"],
+    [275, -185, "Caudebec"],
+    [-235, 250, "Duclair"],
+    [245, 235, "Jumièges"],
+    [35, -330, "La Bouille"],
+    [-320, 20, "Routot"],
   ];
   let townsPlaced = 0;
   const townClear = (tx: number, ty: number, r: number): boolean =>

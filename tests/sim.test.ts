@@ -613,8 +613,9 @@ describe("saves", () => {
     expect(Number.isFinite(s.clock)).toBe(true);
     expect(Number.isFinite(s.player.anim)).toBe(true);
     expect(SIM_DT * 20000).toBeCloseTo(666.67, 1);
-    expect(Object.keys(s.inventory).length).toBe(7);
+    expect(Object.keys(s.inventory).length).toBe(8);
     expect(s.inventory.bandage).toBe(2);
+    expect(s.inventory.tourniquet).toBe(1);
     expect(s.inventory.goldCoin).toBe(40);
   });
 });
@@ -903,6 +904,7 @@ describe("infected and combat", () => {
   it("keeps every infected on walkable ground", () => {
     const w = generateWorld(424242);
     const s = createState(w);
+    s.clock = 13 * 60;
     s.player.maxHp = 1e9;
     s.player.hp = 1e9;
     const rnd = mulberry32(77);
@@ -1328,13 +1330,16 @@ describe("base building", () => {
 });
 
 describe("survival", () => {
-  it("drains food, water and warmth over half a day", () => {
+  it("drains food, water and warmth over six game hours", () => {
     const w = generateWorld(2024);
     const s = createState(w);
     s.spawnTimer = 1e9;
     s.player.x = w.spawn.x + 900;
     s.player.y = w.spawn.y + 700;
-    for (let i = 0; i < 5400; i++) step(s, w, emptyInput());
+    s.clock = 12 * 60;
+    // Six game hours at the Day Zero pace (GAME_MIN_PER_SEC game-minutes per second).
+    const seconds = Math.round((6 * 60) / GAME_MIN_PER_SEC);
+    for (let i = 0; i < seconds; i++) updateVitals(s, w, 1);
     expect(s.vitals.food).toBeGreaterThan(60);
     expect(s.vitals.food).toBeLessThan(85);
     expect(s.vitals.water).toBeGreaterThan(50);
@@ -1349,7 +1354,7 @@ describe("survival", () => {
     s.spawnTimer = 1e9;
     s.vitals.food = 0;
     s.player.hp = 4;
-    for (let i = 0; i < 3000 && !s.dead; i++) step(s, w, emptyInput());
+    for (let i = 0; i < 3600 && !s.dead; i++) updateVitals(s, w, 1);
     expect(s.dead).toBe(true);
     expect(s.deathCause).toBe("Starvation");
   });
@@ -1772,9 +1777,9 @@ describe("seasons", () => {
     warm.clock = 12 * 60;
     cold.vitals.warmth = 60;
     warm.vitals.warmth = 60;
-    for (let i = 0; i < 3000; i++) {
-      updateVitals(cold, w, SIM_DT);
-      updateVitals(warm, w, SIM_DT);
+    for (let i = 0; i < 3600; i++) {
+      updateVitals(cold, w, 1);
+      updateVitals(warm, w, 1);
     }
     expect(cold.vitals.warmth).toBeLessThan(warm.vitals.warmth - 1);
   });

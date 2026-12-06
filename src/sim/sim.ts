@@ -4,7 +4,7 @@ import { createVehicles, updateVehicle, type Vehicle } from "./vehicles";
 import { createDog, spawnBandits, updateDog, type Dog } from "./people";
 import { createVillagers, updateVillagers, type Villager } from "./villagers";
 import { itemName, type LootStack } from "./loot";
-import { PLAYER_MAX_HP, updateCombat, type Particle, type Zombie } from "./combat";
+import { PLAYER_MAX_HP, aliveZombies, spawnZombie, updateCombat, type Particle, type Zombie } from "./combat";
 import {
   WEAPON_ITEM,
   attachItem,
@@ -19,13 +19,16 @@ import {
 
 import {
   applyDamage,
+  arterialOpen,
   createVitals,
   legWoundPenalty,
+  syncBlood,
   updateVitals,
   type Vitals,
   type Wound,
   BLOOD_MAX,
 } from "./survival";
+import { createDayZero, tickDayZero, type DayZero } from "./dayzero";
 import { capacityOf, carriedSize, createEquipment, itemSize, type Equipment } from "./equipment";
 import { carryBonus, gainXp, levelForXp, syncProgression } from "./progression";
 import { itemTier } from "./loot";
@@ -36,7 +39,10 @@ import type { Home } from "./housing";
 export const SIM_HZ = 30;
 export const SIM_DT = 1 / SIM_HZ;
 export const REACH = 30;
-export const GAME_MIN_PER_SEC = 2;
+/** 0.4 game-minutes per real second: 04:00 → 10:00 takes 15 real minutes. */
+export const GAME_MIN_PER_SEC = 0.4;
+/** How long you have on the ground before you bleed out. */
+export const DOWN_WINDOW = 90;
 const REVEAL = 210;
 
 export type Dir = 0 | 1 | 2 | 3;
@@ -146,6 +152,13 @@ export interface GameState {
   ticks: number;
   clock: number;
   day: number;
+  /** The morning of the outbreak: 04:00 → 10:00, one beat at a time. */
+  dayZero: DayZero;
+  /** Knocked down and bleeding out — crawl, treat it, or die. */
+  downed: boolean;
+  downT: number;
+  downStable: number;
+  downedAt: number;
   player: Player;
   inventory: Record<string, number>;
   drops: DroppedItem[];
@@ -248,8 +261,13 @@ export function createState(world: World): GameState {
   return {
     seed: world.seed,
     ticks: 0,
-    clock: 8 * 60,
+    clock: 4 * 60,
     day: 1,
+    dayZero: createDayZero(),
+    downed: false,
+    downT: DOWN_WINDOW,
+    downStable: 0,
+    downedAt: 0,
     player: {
       x: world.spawn.x,
       y: world.spawn.y,
@@ -268,7 +286,7 @@ export function createState(world: World): GameState {
       pz: 0,
       stairsId: 0,
     },
-    inventory: { bandage: 2, cannedBeans: 2, waterBottle: 2, pistolAmmo: 150, rifleAmmo: 90, shells: 30, goldCoin: 40 },
+    inventory: { bandage: 2, tourniquet: 1, cannedBeans: 2, waterBottle: 2, pistolAmmo: 150, rifleAmmo: 90, shells: 30, goldCoin: 40 },
     drops: [],
     nextDropId: 1,
     zombies: [],
@@ -314,6 +332,77 @@ export function createState(world: World): GameState {
 const WALK = 50 * U;
 const SPRINT = 82 * U;
 
+/**
+ * The horde comes down the road, not out of thin air: spawns are placed on a
+ * ring outside the player's current position, walkable, and pushed inward by
+ * the beat timeline in `dayzero.ts`.
+ */
+export function spawnHorde(s: GameState, w: World, count: number, kind: "walker" | "runner"): number {
+  let placed = 0;
+  const tries = count * 8;
+  for (let i = 0; i < tries && placed < count; i++) {
+    const n = Math.sin((s.ticks + i * 37 + 11) * 12.9898) * 43758.5453;
+    const f = n - Math.floor(n);
+    const a = f * Math.PI * 2;
+    const dist = (340 + f * 380) * U;
+    const x = s.player.x + Math.cos(a) * dist;
+    const y = s.player.y + Math.sin(a) * dist;
+    if (x < 40 || y < 40 || x > WORLD_PX - 40 || y > WORLD_PX - 40) continue;
+    if (blockedAt(w, x, y)) continue;
+    let crowded = false;
+    for (const z of s.zombies) {
+      if (z.dead) continue;
+      const dx = z.x - x;
+      const dy = z.y - y;
+      if (dx * dx + dy * dy < 40 * 40 * U * U) {
+        crowded = true;
+        break;
+      }
+    }
+    if (crowded) continue;
+    spawnZombie(s, w, x, y, kind);
+    placed += 1;
+  }
+  return placed;
+}
+
+/** Knocked down: a 90-second window, a crawl, and one thing that matters. */
+export function updateDowned(s: GameState, dt: number): void {
+  if (s.dead) return;
+  if (!s.downed) {
+    const bleeding = s.vitals.bleeding > 0 || arterialOpen(s);
+    if (s.player.hp <= 12 && bleeding) {
+      s.downed = true;
+      s.downT = DOWN_WINDOW;
+      s.downStable = 0;
+      s.notices.push("You go down — tourniquet, or die here");
+      s.downedAt = s.ticks;
+    }
+    return;
+  }
+  const stillOpen = s.vitals.bleeding > 0 || arterialOpen(s);
+  if (stillOpen) {
+    s.downStable = 0;
+    s.downT -= dt;
+  } else {
+    s.downStable += dt;
+  }
+  if (s.downStable >= 6) {
+    s.downed = false;
+    s.downStable = 0;
+    s.player.hp = Math.max(s.player.hp, 24);
+    syncBlood(s);
+    s.notices.push("You get back up");
+    return;
+  }
+  if (s.downT <= 0 || s.player.hp <= 0) {
+    s.player.hp = 0;
+    s.dead = true;
+    s.deathCause = "Bled out on the pavement";
+    s.downed = false;
+  }
+}
+
 export function step(s: GameState, w: World, inp: InputState): void {
   if (s.dead) return;
   s.ticks += 1;
@@ -324,6 +413,13 @@ export function step(s: GameState, w: World, inp: InputState): void {
     s.day += 1;
     gainXp(s, 40);
     s.notices.push(`You survived day ${s.day - 1}`);
+  }
+
+  const dz = tickDayZero(s.dayZero, s.clock, aliveZombies(s), s.kills);
+  if (dz.beat) {
+    s.notices.push(dz.beat.line);
+    if (dz.beat.kind === "end") gainXp(s, 200);
+    if (dz.spawn) spawnHorde(s, w, dz.spawn.count, dz.spawn.kind);
   }
 
   let dx = inp.moveX ?? (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
@@ -365,9 +461,9 @@ export function step(s: GameState, w: World, inp: InputState): void {
     s.notices.push("The floor gave way — you fell");
   }
 
-  const canSprint = inp.sprint && s.vitals.stamina > 2;
+  const canSprint = inp.sprint && s.vitals.stamina > 2 && !s.downed;
   const limb = 1 - legWoundPenalty(s);
-  const speed = (canSprint ? SPRINT : WALK) * limb;
+  const speed = (canSprint ? SPRINT : WALK) * limb * (s.downed ? 0.22 : 1);
   s.player.moving = moving;
   s.player.speed = moving ? speed * mag : 0;
   s.player.anim += moving ? SIM_DT * (inp.sprint ? 12 : 8) : SIM_DT * 2.4;
@@ -419,8 +515,9 @@ export function step(s: GameState, w: World, inp: InputState): void {
   }
 
   updateVitals(s, w, SIM_DT);
+  updateDowned(s, SIM_DT);
   updateWeapons(s, SIM_DT);
-  updateCombat(s, w, SIM_DT, inp.attack, inp.melee);
+  updateCombat(s, w, SIM_DT, inp.attack && !s.downed, inp.melee && !s.downed);
   updateStructures(s, w, SIM_DT);
   updateDog(s, w, SIM_DT);
   updateVillagers(s, w, SIM_DT);

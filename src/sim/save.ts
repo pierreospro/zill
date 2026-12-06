@@ -28,6 +28,10 @@ export interface SaveV11 {
   player: { x: number; y: number; dir: Dir; anim: number; hp: number; wounds?: Wound[]; pz?: number };
   kills: number;
   xp: number;
+  /** The Day Zero morning: which beats have fired, and the current objective. */
+  dayZero?: { fired: string[]; objective: string; waves: number };
+  downed?: boolean;
+  downT?: number;
   vitals: { food: number; water: number; warmth: number; stamina: number; bleeding: number; infection: number };
   equipment: Equipment;
   inventory: Array<[string, number]>;
@@ -98,10 +102,18 @@ export function serialize(s: GameState, w: World): string {
       anim: s.player.anim,
       hp: s.player.hp,
       pz: s.player.pz ?? 0,
-      wounds: s.player.wounds.map((w) => ({ ...w })),
+      wounds: s.player.wounds.map((w) => ({
+        zone: w.zone,
+        sev: w.sev,
+        tourniquet: w.tourniquet,
+        arterial: w.arterial === true,
+      })),
     },
     kills: s.kills,
     xp: s.xp,
+    dayZero: { fired: [...s.dayZero.fired], objective: s.dayZero.objective, waves: s.dayZero.waves },
+    downed: s.downed,
+    downT: s.downT,
     vitals: {
       food: s.vitals.food,
       water: s.vitals.water,
@@ -198,6 +210,7 @@ function readPlayer(p: unknown): SaveV11["player"] | null {
         zone: Math.max(0, Math.min(5, Math.floor(r.zone))),
         sev: Math.max(0, Math.min(3, Math.floor(r.sev))),
         tourniquet: finite(r.tourniquet) ? Math.max(0, r.tourniquet) : 0,
+        arterial: r.arterial === true,
       });
     }
   }
@@ -517,6 +530,9 @@ export function parseSave(raw: string | null): SaveV11 | null {
     ...base,
     kills,
     xp: finite(d.xp) ? Math.max(0, Math.floor(d.xp)) : 0,
+    dayZero: readDayZero(d.dayZero),
+    downed: d.downed === true,
+    downT: finite(d.downT) ? Math.max(0, d.downT) : 0,
     vitals: readVitals(d.vitals),
     equipment: readEquipment(d.equipment),
     inventory: readInventory(d.inventory),
@@ -539,6 +555,15 @@ export function parseSave(raw: string | null): SaveV11 | null {
     containers: readContainerLoot(d.containers),
     camper: readCamper(d.camper),
   };
+}
+
+function readDayZero(raw: unknown): SaveV11["dayZero"] | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const fired = Array.isArray(r.fired) ? r.fired.filter((k): k is string => typeof k === "string") : [];
+  const objective = typeof r.objective === "string" ? r.objective : "";
+  const waves = finite(r.waves) ? Math.max(0, Math.floor(r.waves)) : 0;
+  return { fired, objective, waves };
 }
 
 function readProficiency(raw: unknown): Array<[string, number]> {
@@ -594,6 +619,15 @@ export function restore(s: GameState, w: World, sv: SaveV11): void {
   s.player.blood = (s.player.hp / s.player.maxHp) * s.player.maxHp * 55;
   s.kills = sv.kills;
   s.dead = false;
+  if (sv.dayZero) {
+    s.dayZero.active = true;
+    s.dayZero.fired = Array.isArray(sv.dayZero.fired) ? sv.dayZero.fired.filter((k): k is string => typeof k === "string") : [];
+    s.dayZero.objective = typeof sv.dayZero.objective === "string" ? sv.dayZero.objective : s.dayZero.objective;
+    s.dayZero.waves = finite(sv.dayZero.waves) ? Math.max(0, Math.floor(sv.dayZero.waves)) : 0;
+  }
+  s.downed = sv.downed === true;
+  s.downT = finite(sv.downT) ? Math.max(0, sv.downT) : 0;
+  s.downStable = 0;
   s.vitals.food = sv.vitals.food;
   s.vitals.water = sv.vitals.water;
   s.vitals.warmth = sv.vitals.warmth;

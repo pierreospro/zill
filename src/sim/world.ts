@@ -1031,6 +1031,21 @@ export function generateWorld(seed: number): World {
       .slice()
       .sort((a, b) => Math.hypot(a.x - world.spawn.x, a.y - world.spawn.y) - Math.hypot(b.x - world.spawn.x, b.y - world.spawn.y))[0]!;
     world.spawn = walkableNear(world, home.x, home.y + TILE * 3);
+    // Day Zero starts at a front door, not in a clearing: the nearest house to
+    // the town centre, standing just outside its own doorway.
+    let door: Building | null = null;
+    let bestD = Infinity;
+    for (const b of buildings) {
+      if (b.kind !== "house") continue;
+      const d = (b.x - home.x) ** 2 + (b.y - home.y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        door = b;
+      }
+    }
+    if (door) {
+      world.spawn = walkableNear(world, door.doorX, door.doorY + TILE);
+    }
   }
   return world;
 }

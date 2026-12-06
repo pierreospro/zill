@@ -45,6 +45,7 @@ import {
   homeTown,
   MAX_POIS,
   TILE,
+  inTown,
   tilesHash,
   WORLD_PX,
   WORLD_TILES,
@@ -68,6 +69,33 @@ function outOfTown(s: { player: { x: number; y: number } }, w: ReturnType<typeof
       if (blockedAt(w, x, y)) continue;
       s.player.x = x;
       s.player.y = y;
+      return;
+    }
+  }
+}
+
+/**
+ * Somewhere on the map with a clear run east: flee and knockback tests need open
+ * ground, and the player now starts at a front door in a town rather than in a
+ * clearing, so they cannot rely on the spawn point for that any more.
+ */
+function clearRun(w: ReturnType<typeof generateWorld>, s: { player: { x: number; y: number } }, need = 220): void {
+  const p = s.player;
+  for (let ty = 6; ty < WORLD_TILES - 6; ty += 4) {
+    for (let tx = 6; tx < WORLD_TILES - 6; tx += 4) {
+      const x = tx * TILE + 8;
+      const y = ty * TILE + 8;
+      if (blockedAt(w, x, y) || inTown(w, x, y)) continue;
+      let open = true;
+      for (let k = 20; k <= need; k += 20) {
+        if (blockedAt(w, x + k, y)) {
+          open = false;
+          break;
+        }
+      }
+      if (!open) continue;
+      p.x = x;
+      p.y = y;
       return;
     }
   }
@@ -1044,6 +1072,7 @@ describe("guns", () => {
     const w = generateWorld(2024);
     const s = createState(w);
     s.spawnTimer = 1e9;
+    clearRun(w, s);
     s.player.dir = 2;
     const z = spawnZombie(s, w, s.player.x + 70, s.player.y, "walker");
     const inp = (): InputState => ({ ...emptyInput(), attack: true });
@@ -1715,6 +1744,10 @@ describe("wounds, blood and proficiency", () => {
     const w = generateWorld(20261130);
     const a = createState(w);
     const b = createState(w);
+    clearRun(w, a);
+    clearRun(w, b);
+    b.player.x = a.player.x;
+    b.player.y = a.player.y;
     addWound(b, 4, 2);
     addWound(b, 5, 2);
     const inp: InputState = { ...emptyInput(), moveX: 1, moveY: 0 };
@@ -1742,7 +1775,7 @@ describe("wounds, blood and proficiency", () => {
   it("a badly hurt bandit breaks off instead of fighting to the death", () => {
     const w = generateWorld(20261130);
     const s = createState(w);
-    outOfTown(s, w);
+    clearRun(w, s);
     const p = s.player;
     const z = spawnZombie(s, w, p.x + 24, p.y, "bandit");
     z.hp = z.maxHp * 0.2;

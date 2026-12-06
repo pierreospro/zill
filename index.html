@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#0d1110" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MiniDaiZ" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>MiniDaiZ</title>
+    <style>
+      :root { color-scheme: dark; --panel: rgba(13, 17, 16, 0.66); --line: rgba(232, 226, 212, 0.14); --ink: #ece6d8; --dim: #9aa39b; --accent: #f0c463; }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none;
+        background: #0d1110; color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+      }
+      #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      canvas { width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+      #hud { position: fixed; inset: 0; pointer-events: none; }
+      .panel {
+        background: linear-gradient(180deg, rgba(23,30,28,0.78), rgba(9,13,12,0.72));
+        border: 1px solid rgba(232,226,212,0.10);
+        border-top-color: rgba(232,226,212,0.20);
+        border-radius: 10px; padding: 8px 11px; font-size: 12px; line-height: 1.45;
+        font-variant-numeric: tabular-nums; letter-spacing: 0.012em;
+        box-shadow: 0 8px 22px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.045);
+        backdrop-filter: blur(7px) saturate(1.15); -webkit-backdrop-filter: blur(7px) saturate(1.15);
+        text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+      }
+      .panel b { font-weight: 600; color: #f6f0e2; }
+      .dim { color: var(--dim); }
+      .accent { color: var(--accent); }
+
+      #topleft { position: absolute; left: 14px; top: 12px; width: 158px; display: flex; flex-direction: column; gap: 8px; }
+      #readout { align-self: flex-start; min-width: 112px; }
+      #readout .row1 { display: flex; gap: 6px; align-items: baseline; }
+      #biome { font-weight: 600; color: #e9e2cf; letter-spacing: 0.02em; }
+
+      #vitals { width: 158px; display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; }
+      .bar-row { display: flex; gap: 6px; align-items: center; }
+      .bar-row .k { font-size: 8.5px; }
+      .bar { flex: 1; height: 6px; border-radius: 4px; background: rgba(6,10,9,0.55); box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); overflow: hidden; }
+      .bar i { display: block; height: 100%; width: 100%; border-radius: 4px; transition: width .18s linear, background .2s linear; box-shadow: 0 0 8px -1px currentColor; }
+      #hpfill { background: linear-gradient(90deg, #6f9e55, #94c273); color: #8fbb6d; }
+      #foodfill { background: linear-gradient(90deg, #b8913f, #ddb75f); color: #d3a94f; }
+      #waterfill { background: linear-gradient(90deg, #4d8ba5, #79bdd6); color: #64a7bf; }
+      #heatfill { background: linear-gradient(90deg, #b06442, #dd9367); color: #c4774d; }
+      #stamfill { background: linear-gradient(90deg, #879e57, #b2ca7d); color: #9bb36a; }
+      .bar.xp { height: 4px; }
+      #xpfill { background: #f0c463; }
+      #hpnum { font-size: 10.5px; font-variant-numeric: tabular-nums; color: #ece6d8; min-width: 19px; text-align: right; }
+      #statusline { font-size: 9.5px; color: #d98a76; letter-spacing: 0.02em; min-height: 0; line-height: 1.3; }
+      #gear { position: absolute; left: 14px; top: 196px; width: 158px; display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; }
+      .gear-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+      #wname { font-size: 11px; color: #ece6d8; letter-spacing: 0.01em; }
+      #wammo { font-size: 10.5px; font-variant-numeric: tabular-nums; color: #f0c463; }
+      #wsyms { display: flex; gap: 4px; }
+      .wslot { flex: 1; text-align: center; font-size: 9px; padding: 2px 0; border-radius: 4px; background: rgba(232,226,212,0.08); color: rgba(236,230,216,0.45); border: 1px solid transparent; }
+      .wslot.full { color: #ece6d8; background: rgba(232,226,212,0.14); }
+      .wslot.on { border-color: rgba(240,196,99,0.9); color: #f0c463; }
+      .wslot { cursor: pointer; pointer-events: auto; }
+      #res { font-size: 9.5px; color: rgba(236,230,216,0.62); font-variant-numeric: tabular-nums; }
+      #veh { font-size: 9.5px; color: #8fb9c4; font-variant-numeric: tabular-nums; }
+      #veh[hidden] { display: none; }
+      #trade { position: absolute; inset: 0; display: none; place-items: center; background: rgba(7,10,9,0.62); z-index: 6; pointer-events: auto; }
+      #trade.show { display: grid; }
+      #tradesheet { width: min(430px, 92vw); background: rgba(13,17,16,0.96); border: 1px solid rgba(232,226,212,0.22); border-radius: 10px; padding: 14px 16px; box-shadow: 0 18px 60px rgba(0,0,0,0.5); }
+      #tradesheet h2 { margin: 0 0 2px; font-size: 14px; letter-spacing: 0.04em; color: #ece6d8; }
+      #tradesheet .sub { font-size: 10px; color: rgba(236,230,216,0.55); margin-bottom: 10px; }
+      #tradeclose { margin-top: 8px; width: 100%; padding: 8px; border-radius: 7px; border: 1px solid rgba(232,226,212,0.2); background: rgba(232,226,212,0.08); color: #ece6d8; font: inherit; font-size: 11px; cursor: pointer; }
+      #questbtn { width: 100%; margin-top: 6px; padding: 8px; border-radius: 7px; border: 1px solid rgba(240,196,99,0.5); background: rgba(240,196,99,0.1); color: #f0c463; font: inherit; font-size: 11px; cursor: pointer; }
+      #questbtn:disabled { opacity: 0.4; cursor: default; }
+      #build { position: absolute; inset: 0; display: none; place-items: center; background: rgba(7,10,9,0.62); z-index: 6; pointer-events: auto; }
+      #build.show { display: grid; }
+      #craft { position: absolute; inset: 0; display: none; place-items: center; background: rgba(7,10,9,0.66); z-index: 6; pointer-events: auto; }
+      #craft.show { display: grid; }
+      #craftsheet { width: min(470px, 93vw); max-height: min(86vh, 680px); overflow-y: auto; background: rgba(13,17,16,0.97); border: 1px solid rgba(232,226,212,0.22); border-radius: 12px; padding: 14px 16px; box-shadow: 0 20px 64px rgba(0,0,0,0.56); }
+      #craftsheet h2 { margin: 0 0 2px; font-size: 15px; letter-spacing: 0.04em; color: #ece6d8; }
+      #craftsheet .sub { font-size: 10px; color: rgba(236,230,216,0.55); margin-bottom: 10px; }
+      #craftstation { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+      #craftstation .st { font-size: 9.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(232,226,212,0.2); color: rgba(236,230,216,0.5); }
+      #craftstation .st.on { border-color: rgba(226,190,92,0.75); color: #f3e6c4; background: rgba(226,190,92,0.14); }
+      .craft-head { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(236,230,216,0.38); margin: 10px 0 5px; }
+      .craft-row { display: flex; align-items: center; gap: 10px; padding: 8px 9px; border-radius: 7px; border: 1px solid rgba(232,226,212,0.12); background: rgba(232,226,212,0.04); margin-bottom: 6px; text-align: left; width: 100%; color: inherit; font: inherit; cursor: pointer; }
+      .craft-row:disabled { opacity: 0.5; cursor: default; }
+      .craft-row .cn { font-size: 12px; color: #ece6d8; }
+      .craft-row .cr { font-size: 9.5px; color: rgba(236,230,216,0.6); }
+      .craft-row .cb { margin-left: auto; font-size: 9px; color: #f0c463; text-align: right; }
+      #buildsheet { width: min(430px, 92vw); background: rgba(13,17,16,0.96); border: 1px solid rgba(232,226,212,0.22); border-radius: 10px; padding: 14px 16px; box-shadow: 0 18px 60px rgba(0,0,0,0.5); }
+      #buildlevel { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+      #buildlevel .lvl-label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(236,230,216,0.5); }
+      #buildlevel .lvl { font: inherit; font-size: 11px; padding: 3px 10px; border-radius: 6px; border: 1px solid rgba(232,226,212,0.24); background: rgba(255,255,255,0.04); color: #cfc7b6; cursor: pointer; }
+      #buildlevel .lvl.on { background: rgba(226,190,92,0.22); border-color: rgba(226,190,92,0.7); color: #f3e6c4; }
+      #buildlevel .lvl-hint { margin-left: auto; font-size: 10px; color: rgba(236,230,216,0.42); }
+      #buildsheet h2 { margin: 0 0 2px; font-size: 14px; letter-spacing: 0.04em; color: #ece6d8; }
+      #buildsheet .sub { font-size: 10px; color: rgba(236,230,216,0.55); margin-bottom: 10px; }
+      .build-row { display: flex; align-items: center; gap: 10px; padding: 8px 9px; border-radius: 7px; border: 1px solid rgba(232,226,212,0.12); background: rgba(232,226,212,0.04); margin-bottom: 6px; text-align: left; width: 100%; color: inherit; font: inherit; cursor: pointer; }
+      .build-row:disabled { opacity: 0.45; cursor: default; }
+      .build-row .bn { font-size: 12px; color: #ece6d8; }
+      .build-row .bc { font-size: 9.5px; color: #f0c463; }
+      .build-row .bd { font-size: 9.5px; color: rgba(236,230,216,0.55); }
+      .build-row .bk { margin-left: auto; font-size: 9px; color: rgba(236,230,216,0.4); text-align: right; }
+
+      #inventory { position: absolute; inset: 0; display: none; place-items: center; background: rgba(7,10,9,0.7); z-index: 7; pointer-events: auto; padding: 12px; }
+      #inventory.show { display: grid; }
+      #invsheet {
+        width: min(620px, 94vw); max-height: min(86vh, 720px); display: flex; flex-direction: column;
+        background: rgba(13,17,16,0.97); border: 1px solid rgba(232,226,212,0.22); border-radius: 12px;
+        padding: 14px 16px; box-shadow: 0 22px 70px rgba(0,0,0,0.58);
+      }
+      #invhead { display: flex; align-items: flex-start; gap: 10px; }
+      #invhead h2 { margin: 0; font-size: 16px; letter-spacing: 0.04em; color: #ece6d8; }
+      #invsummary { font-size: 10px; color: rgba(236,230,216,0.55); margin-top: 2px; }
+      #invclose {
+        margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 8px;
+        border: 1px solid rgba(232,226,212,0.2); background: rgba(232,226,212,0.08);
+        color: #ece6d8; font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+      }
+      #invbody { margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
+      #invsupplies { display: flex; flex-direction: column; gap: 12px; }
+      .inv-section-title { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(240,196,99,0.85); margin-bottom: 5px; }
+      .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+      .inv-card {
+        display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 8px; text-align: left;
+        border-radius: 8px; border: 1px solid rgba(232,226,212,0.12); background: rgba(232,226,212,0.045);
+        color: inherit; font: inherit; width: 100%;
+      }
+      button.inv-card { cursor: pointer; }
+      button.inv-card:hover { background: rgba(232,226,212,0.09); border-color: rgba(240,196,99,0.35); }
+      button.inv-card:active { transform: scale(0.985); }
+      .inv-card.equipped { border-color: rgba(240,196,99,0.55); background: rgba(240,196,99,0.075); }
+      .inv-icon {
+        flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px;
+        font-size: 8px; font-weight: 700; letter-spacing: 0.04em; color: #151a15;
+        background: #a9b19e;
+      }
+      .inv-icon.food { background: #c9a24f; }
+      .inv-icon.water { background: #5f9fb8; }
+      .inv-icon.med { background: #c9857a; }
+      .inv-icon.ammo { background: #b0a26a; }
+      .inv-icon.tool { background: #9aa3b0; }
+      .inv-icon.material { background: #9c8b71; }
+      .inv-icon.rare { background: #c8a6d8; }
+      .inv-icon.weapon { background: #d7b46b; }
+      .inv-main { min-width: 0; flex: 1; }
+      .inv-name { display: block; font-size: 11.5px; color: #ece6d8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .inv-meta { display: block; font-size: 9px; color: rgba(236,230,216,0.5); line-height: 1.35; }
+      .inv-icon img { width: 22px; height: 22px; display: block; }
+      .inv-actions { flex: none; display: flex; gap: 4px; align-items: center; }
+      .inv-mini {
+        border: 1px solid rgba(232,226,212,0.18); background: rgba(232,226,212,0.07);
+        color: #ece6d8; border-radius: 5px; font: inherit; font-size: 8px; letter-spacing: 0.06em;
+        text-transform: uppercase; padding: 4px 5px; cursor: pointer; pointer-events: auto;
+      }
+      .inv-mini.inv-use { color: #f0c463; border-color: rgba(240,196,99,0.35); }
+      .inv-mini.inv-drop { color: #d9a69a; border-color: rgba(200,85,74,0.35); }
+      .inv-mini:active { transform: scale(0.95); }
+      .inv-empty { font-size: 11px; color: rgba(236,230,216,0.52); padding: 8px 2px; }
+
+      #lootpanel { position: absolute; inset: 0; display: none; place-items: center; background: rgba(7,10,9,0.72); z-index: 8; pointer-events: auto; padding: 10px; }
+      #lootpanel.show { display: grid; }
+      #lootsheet {
+        width: min(680px, 96vw); max-height: min(88vh, 720px); display: flex; flex-direction: column;
+        background: rgba(13,17,16,0.98); border: 1px solid rgba(232,226,212,0.22); border-radius: 12px;
+        padding: 13px 15px; box-shadow: 0 22px 70px rgba(0,0,0,0.6);
+      }
+      #loothead { display: flex; align-items: flex-start; gap: 10px; }
+      #loothead h2 { margin: 0; font-size: 16px; letter-spacing: 0.04em; color: #ece6d8; }
+      #lootsub { font-size: 9.5px; color: rgba(236,230,216,0.52); margin-top: 2px; }
+      #lootclose {
+        margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 8px;
+        border: 1px solid rgba(232,226,212,0.2); background: rgba(232,226,212,0.08);
+        color: #ece6d8; font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+      }
+      .loot-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 11px; min-height: 0; }
+      .loot-side { min-width: 0; border: 1px solid rgba(232,226,212,0.1); border-radius: 9px; background: rgba(232,226,212,0.028); padding: 7px; display: flex; flex-direction: column; min-height: 0; }
+      .loot-side-title { font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(240,196,99,0.8); margin: 0 2px 6px; }
+      .loot-list { overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 5px; max-height: 48vh; padding-right: 1px; }
+      .loot-item {
+        display: flex; align-items: center; gap: 7px; width: 100%; min-height: 40px; padding: 5px 6px;
+        border-radius: 7px; border: 1px solid rgba(232,226,212,0.12); background: rgba(232,226,212,0.045);
+        color: inherit; font: inherit; text-align: left; cursor: pointer;
+      }
+      .loot-item:hover { background: rgba(232,226,212,0.09); border-color: rgba(240,196,99,0.35); }
+      .loot-item:active { transform: scale(0.985); }
+      .loot-item:disabled { opacity: 0.42; cursor: default; }
+      .loot-main { min-width: 0; flex: 1; }
+      .loot-name { display: block; font-size: 10.5px; color: #ece6d8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .loot-meta { display: block; font-size: 8px; color: rgba(236,230,216,0.46); text-transform: capitalize; }
+      .loot-tag { flex: none; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; color: #f0c463; }
+      #lootfoot { display: flex; gap: 8px; margin-top: 10px; }
+      #lootfoot button {
+        flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(232,226,212,0.2);
+        background: rgba(232,226,212,0.08); color: #ece6d8; font: inherit; font-size: 10.5px; cursor: pointer;
+      }
+      #lootfoot button:disabled { opacity: 0.38; cursor: default; }
+      #loottakeall { border-color: rgba(240,196,99,0.36) !important; color: #f0c463 !important; }
+      #invfoot { display: flex; gap: 8px; margin-top: 12px; }
+      #invnewrun, #invclosebtn, #invcraft {
+        flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(232,226,212,0.2);
+        background: rgba(232,226,212,0.08); color: #ece6d8; font: inherit; font-size: 11px; cursor: pointer;
+      }
+      #invcraft { flex: 1.6; border-color: rgba(195,232,141,0.4); color: rgba(210,240,160,0.95); }
+      #invcraft:disabled { opacity: 0.42; cursor: default; }
+      #invnewrun { border-color: rgba(232,226,212,0.14); color: rgba(236,230,216,0.62); }
+      #bagstat { pointer-events: auto; cursor: pointer; }
+      #bagstat:hover .v { color: var(--accent); }
+
+      #stats { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 10px; align-items: center; font-size: 11px; }
+      #stats .stat { display: flex; gap: 4px; align-items: baseline; }
+      #stats .k { color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 9.5px; }
+      #stats .v { font-weight: 600; font-size: 12px; }
+
+      #sys { position: absolute; right: 14px; bottom: 12px; display: flex; gap: 8px; align-items: center; }
+      #seed { cursor: pointer; pointer-events: auto; font-size: 11px; }
+      #seed:hover { color: var(--ink); }
+      #newrun {
+        pointer-events: auto; cursor: pointer; font: inherit; color: inherit;
+        background: transparent; border: 1px solid rgba(232, 226, 212, 0.28);
+        border-radius: 6px; padding: 3px 8px; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase;
+      }
+      #newrun:hover { border-color: rgba(232, 226, 212, 0.55); background: rgba(232, 226, 212, 0.06); }
+
+      #promptwrap { position: absolute; left: 0; right: 0; bottom: 15%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      #prompt {
+        pointer-events: auto; cursor: pointer; font: inherit; color: #1a1a12;
+        background: rgba(240, 196, 99, 0.94); border: none; border-radius: 8px;
+        padding: 7px 14px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      }
+      #prompt:hover { background: #f6cf7c; }
+      #hint { font-size: 11.5px; color: #b9c0b7; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; }
+      #hint em { font-style: normal; color: #f2ecdd; }
+
+      #banner {
+        position: absolute; left: 50%; top: 12%; transform: translate(-50%, -6px);
+        text-align: center; opacity: 0; transition: opacity .45s ease, transform .45s ease;
+        padding: 6px 18px; border-radius: 10px; background: rgba(13, 17, 16, 0.55);
+        border: 1px solid rgba(240, 196, 99, 0.2); backdrop-filter: blur(4px);
+      }
+      #banner.show { opacity: 1; transform: translate(-50%, 0); }
+      #banner-title { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; color: #f4eddb; }
+      #banner-sub { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-top: 1px; }
+
+      #toast {
+        position: absolute; left: 50%; top: calc(12% + 62px); transform: translate(-50%, -4px);
+        padding: 5px 12px; border-radius: 20px; font-size: 12px;
+        background: rgba(13, 17, 16, 0.82); border: 1px solid rgba(232, 226, 212, 0.18);
+        opacity: 0; transition: opacity .3s ease, transform .3s ease; white-space: nowrap;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      #loot {
+        position: absolute; left: 50%; bottom: 23%; transform: translate(-50%, 6px);
+        min-width: 168px; padding: 9px 12px; border-radius: 10px;
+        background: rgba(13, 17, 16, 0.9); border: 1px solid rgba(240, 196, 99, 0.32);
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+        opacity: 0; transition: opacity .3s ease, transform .3s ease;
+      }
+      #loot.show { opacity: 1; transform: translate(-50%, 0); }
+      .loot-title { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+      .loot-row { font-size: 12.5px; color: #ece6d8; line-height: 1.5; }
+
+      #actions { position: absolute; right: 16px; bottom: 46px; display: none; flex-direction: column; gap: 8px; align-items: flex-end; }
+      #uses { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      #uses button {
+        pointer-events: auto; cursor: pointer; font: inherit; color: #ece6d8;
+        background: rgba(13,17,16,0.78); border: 1px solid rgba(232,226,212,0.24);
+        border-radius: 8px; width: 50px; height: 34px; font-size: 10.5px; letter-spacing: 0.02em;
+        touch-action: none;
+      }
+      #actions button {
+        pointer-events: auto; cursor: pointer; font: inherit; color: #1a1a12;
+        background: rgba(240,196,99,0.94); border: none; border-radius: 50%;
+        width: 62px; height: 62px; font-size: 13px; font-weight: 700; letter-spacing: 0.01em;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.4); touch-action: none;
+      }
+      #actions #attackbtn { width: 62px; height: 62px; }
+      #actions button:active { transform: scale(0.94); }
+      @media (hover: none) and (pointer: coarse) { #actions { display: flex; } }
+
+      #quickbar { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: none; gap: 6px; z-index: 2; }
+      #quickbar button {
+        pointer-events: auto; cursor: pointer; font: inherit; color: #ece6d8; touch-action: manipulation;
+        width: 48px; height: 46px; border-radius: 12px; padding: 4px 2px;
+        background: rgba(13,17,16,0.82); border: 1px solid rgba(232,226,212,0.24);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        font-size: 9px; letter-spacing: 0.02em; box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+      }
+      #quickbar button b { font-size: 10px; font-weight: 600; }
+      #quickbar button small { font-size: 8px; color: #f0c463; min-height: 9px; max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #quickbar button:active { transform: scale(0.94); }
+      #quickbar button:disabled { opacity: 0.38; }
+      #quickbar #qaction { border-color: rgba(240,196,99,0.36); }
+
+      .stick {
+        position: fixed; width: 106px; height: 106px; margin: -53px 0 0 -53px; border-radius: 50%;
+        border: 1px solid rgba(232,226,212,0.3); background: radial-gradient(circle, rgba(232,226,212,0.07), rgba(13,17,16,0.16));
+        opacity: 0; transition: opacity .12s ease; pointer-events: none; z-index: 1;
+      }
+      .stick.active { opacity: 1; }
+      .stick.aim { border-color: rgba(240,196,99,0.55); }
+      .stick i {
+        position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; border-radius: 50%;
+        background: rgba(232,226,212,0.28); border: 1px solid rgba(255,255,255,0.26);
+        transform: translate(-50%, -50%); will-change: transform;
+      }
+      .stick.aim i { background: rgba(240,196,99,0.28); }
+
+      #pedals {
+        position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%);
+        display: none; flex-direction: column; gap: 14px; z-index: 3;
+      }
+      body.driving #pedals { display: flex; }
+      body.driving #aimstick, body.driving #attackbtn { display: none !important; }
+      .pedal {
+        pointer-events: auto; touch-action: none; cursor: pointer; font: inherit;
+        width: 86px; height: 74px; border-radius: 20px;
+        font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #eae4d6;
+        background: rgba(13,17,16,0.8); border: 1px solid rgba(232,226,212,0.3);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.4); user-select: none; -webkit-user-select: none;
+      }
+      .pedal.gas { border-color: rgba(140,214,142,0.6); background: rgba(24,46,26,0.84); }
+      .pedal.brake { border-color: rgba(226,120,110,0.6); background: rgba(52,22,20,0.84); }
+      .pedal.on { transform: scale(0.94); background: rgba(240,196,99,0.36); color: #14100a; }
+
+      #more { position: absolute; inset: 0; display: none; place-items: end center; background: rgba(7,10,9,0.62); z-index: 7; pointer-events: auto; padding: 0; }
+      #more.show { display: grid; }
+      #moresheet {
+        width: min(560px, 100%); background: rgba(13,17,16,0.98); border: 1px solid rgba(232,226,212,0.22);
+        border-radius: 14px 14px 0 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -18px 60px rgba(0,0,0,0.5);
+      }
+      #morehead { display: flex; align-items: flex-start; gap: 10px; }
+      #morehead h2 { margin: 0; font-size: 15px; letter-spacing: 0.04em; color: #ece6d8; }
+      #moresheet .sub { font-size: 10px; color: rgba(236,230,216,0.55); margin: 2px 0 10px; }
+      #moreclose {
+        margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 8px;
+        border: 1px solid rgba(232,226,212,0.2); background: rgba(232,226,212,0.08);
+        color: #ece6d8; font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+      }
+      #moregrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+      #moregrid button {
+        min-height: 46px; border-radius: 9px; border: 1px solid rgba(232,226,212,0.14);
+        background: rgba(232,226,212,0.055); color: #ece6d8; font: inherit; font-size: 11.5px; cursor: pointer;
+      }
+      #moregrid button:active { transform: scale(0.985); }
+      #moregrid button small { display: block; font-size: 8.5px; color: rgba(240,196,99,0.8); margin-top: 2px; }
+
+      #death {
+        position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center;
+        background: rgba(8, 10, 9, 0.78); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+      }
+      #death[hidden] { display: none; }
+      #deathcard { text-align: center; padding: 26px 30px; border: 1px solid rgba(232,226,212,0.16); border-radius: 12px; background: rgba(13,17,16,0.9); max-width: 320px; }
+      #deathtitle { font-size: 26px; font-weight: 600; letter-spacing: 0.03em; color: #e8b9ad; }
+      #deathsub { margin-top: 6px; font-size: 12.5px; color: var(--dim); line-height: 1.6; }
+      #retry {
+        margin-top: 16px; pointer-events: auto; cursor: pointer; font: inherit; color: #1a1a12;
+        background: var(--accent); border: none; border-radius: 8px; padding: 9px 18px;
+        font-size: 13px; font-weight: 600;
+      }
+
+      #diag { position: absolute; left: 14px; top: 50%; font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+      #help, #map { position: absolute; inset: 0; display: none; place-items: center; background: rgba(7,10,9,0.72); z-index: 8; pointer-events: auto; padding: 12px; }
+      #help.show, #map.show { display: grid; }
+      #helpsheet, #mapsheet {
+        width: min(560px, 94vw); max-height: min(88vh, 760px); overflow-y: auto; overscroll-behavior: contain;
+        background: rgba(13,17,16,0.97); border: 1px solid rgba(232,226,212,0.22); border-radius: 12px;
+        padding: 15px 17px; box-shadow: 0 22px 70px rgba(0,0,0,0.58);
+      }
+      #helphead, #maphead { display: flex; align-items: flex-start; gap: 10px; }
+      #helphead h2, #maphead h2 { margin: 0; font-size: 16px; letter-spacing: 0.04em; color: #ece6d8; }
+      #helphead .sub, #maphead .sub { font-size: 10.5px; color: rgba(236,230,216,0.58); margin-top: 2px; }
+      #helpclose, #mapclose { margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(232,226,212,0.2); background: rgba(232,226,212,0.08); color: #ece6d8; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+      #helpbody { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+      .help-sec h3 { margin: 0 0 4px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(240,196,99,0.88); }
+      .help-sec p, .help-sec li { font-size: 11.5px; line-height: 1.55; color: rgba(236,230,216,0.78); margin: 3px 0; }
+      .help-sec ul { margin: 0; padding-left: 16px; }
+      .help-sec kbd { display: inline-block; min-width: 15px; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(232,226,212,0.22); background: rgba(232,226,212,0.09); font-family: inherit; font-size: 10px; color: #f6f0e2; text-align: center; }
+      #helpok { margin-top: 14px; width: 100%; padding: 10px; border-radius: 8px; border: 1px solid rgba(240,196,99,0.55); background: rgba(240,196,99,0.12); color: #f0c463; font: inherit; font-size: 12px; cursor: pointer; }
+      #mapcanvas { width: 100%; aspect-ratio: 1; max-height: 58vh; display: block; margin: 10px auto 0; border-radius: 8px; background: #101412; }
+      #maplegend { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 10px; font-size: 9.5px; color: rgba(236,230,216,0.62); }
+      #maplegend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+      #boot {
+        position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: #0d1110; z-index: 10; transition: opacity .35s ease; font-size: 13px; color: #9aa39b;
+      }
+      #boot.done { opacity: 0; pointer-events: none; }
+
+      #invlayout { display: grid; grid-template-columns: 186px minmax(0, 1fr); gap: 12px; align-items: start; }
+      #invgear { min-width: 0; }
+      #invright { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+      #invdoll { display: flex; flex-direction: column; gap: 5px; }
+      .doll-slot {
+        display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 6px;
+        border-radius: 7px; border: 1px solid rgba(232,226,212,0.12); background: rgba(232,226,212,0.04);
+      }
+      .doll-slot.filled { border-color: rgba(240,196,99,0.28); background: rgba(240,196,99,0.055); }
+      .doll-k { flex: none; width: 44px; font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(240,196,99,0.7); }
+      .doll-cap { margin-top: 4px; padding: 5px 6px; border-radius: 7px; background: rgba(232,226,212,0.05); border: 1px solid rgba(232,226,212,0.1); }
+      .doll-cap .cap-top { display: flex; justify-content: space-between; font-size: 9px; color: rgba(236,230,216,0.6); margin-bottom: 4px; }
+      .doll-bar { height: 5px; border-radius: 3px; background: rgba(232,226,212,0.16); overflow: hidden; }
+      .cap-perk { font-size: 9px; color: rgba(236,226,216,0.5); margin-top: 4px; }
+      .doll-bar i { display: block; height: 100%; background: #f0c463; }
+      .doll-bar.over i { background: #c8554a; }
+      .doll-wounds { margin-top: 5px; padding: 5px 6px; border-radius: 7px; background: rgba(120,32,26,0.1); border: 1px solid rgba(200,85,74,0.24); }
+      .wound-title { font-size: 9px; color: rgba(240,170,158,0.85); margin-bottom: 3px; }
+      .wound-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9.5px; color: rgba(236,226,216,0.78); padding: 1px 0; }
+      .wound-row .inv-mini { padding: 1px 5px; font-size: 8.5px; }
+      .doll-actions { display: flex; gap: 4px; margin-left: auto; }
+
+      @media (max-width: 560px) {
+        #hint { display: none; }
+        .panel { font-size: 11px; }
+        #banner-title { font-size: 17px; }
+        #stats { font-size: 10px; }
+        #sys { gap: 6px; }
+      }
+
+      @media (max-width: 760px), (hover: none) and (pointer: coarse) {
+        #topleft {
+          left: max(8px, env(safe-area-inset-left, 0px)); top: max(8px, env(safe-area-inset-top, 0px));
+          width: 124px; gap: 4px;
+        }
+        #readout { min-width: 0; padding: 4px 7px; font-size: 10px; line-height: 1.3; border-radius: 6px; }
+        #readout .row1 { gap: 4px; }
+        #readout #coords { display: none; }
+        #vitals { width: 124px; padding: 4px 6px; gap: 2px; border-radius: 6px; }
+        #vitals .bar-row { gap: 4px; }
+        #vitals .bar-row .k { display: none; }
+        #vitals .bar { height: 4px; }
+        #vitals #hpnum { font-size: 9px; min-width: 14px; }
+        #vitals #statusline { font-size: 8px; line-height: 1.2; }
+        #gear {
+          left: max(8px, env(safe-area-inset-left, 0px)); bottom: max(8px, env(safe-area-inset-bottom, 0px));
+          top: auto; width: 132px; padding: 4px 7px; gap: 3px; border-radius: 6px;
+        }
+        #gear #wname { font-size: 9.5px; }
+        #gear #wammo { font-size: 9px; }
+        #gear #res { display: none; }
+        #gear #veh { font-size: 8.5px; }
+        #wsyms .wslot { font-size: 8px; padding: 1px 0; }
+        #stats, #sys { display: none; }
+        #actions { right: max(8px, env(safe-area-inset-right, 0px)); bottom: max(8px, env(safe-area-inset-bottom, 0px)); gap: 5px; }
+        #uses { grid-template-columns: repeat(4, 38px); gap: 4px; }
+        #uses button { width: 38px; height: 30px; font-size: 9px; border-radius: 7px; }
+        #actions #attackbtn { width: 58px; height: 58px; font-size: 12px; }
+        #promptwrap { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+        #prompt { padding: 6px 11px; font-size: 11.5px; }
+        #banner { top: 14%; padding: 5px 12px; }
+        #banner-title { font-size: 16px; }
+        #toast { top: calc(14% + 54px); font-size: 11px; }
+        #loot { bottom: calc(195px + env(safe-area-inset-bottom, 0px)); }
+        #inventory { padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+        #invsheet { width: min(560px, 96vw); max-height: calc(100vh - 16px); padding: 11px 12px; }
+        #invhead h2 { font-size: 15px; }
+        #invbody { margin-top: 8px; }
+        .inv-grid { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); }
+        .inv-card { min-height: 44px; }
+        .inv-name { font-size: 12px; }
+        #invfoot { margin-top: 9px; }
+        #invlayout { grid-template-columns: 1fr; }
+        #invdoll { flex-direction: row; flex-wrap: wrap; gap: 5px; }
+        .doll-slot { flex: 1 1 46%; min-width: 0; }
+        .doll-k { width: 34px; font-size: 7px; }
+        .doll-slot .inv-name { font-size: 11px; }
+        .doll-actions { flex-direction: column; }
+        #actions { display: none; }
+        #quickbar { display: flex; max-width: calc(100vw - 12px); gap: 4px; }
+        #quickbar button { width: 45px; height: 46px; }
+        #lootpanel { align-items: end; padding: 0; }
+        #lootsheet { width: 100%; max-height: calc(100vh - 16px); border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: calc(11px + env(safe-area-inset-bottom, 0px)); }
+        .loot-list { max-height: 42vh; }
+        .loot-name { font-size: 10px; }
+        .loot-tag { font-size: 7.5px; }
+        #promptwrap { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+        #prompt { padding: 7px 13px; font-size: 12px; }
+        #loot { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+        #inventory, #build, #trade, #more, #help, #map { align-items: end; justify-items: center; }
+        #invsheet, #buildsheet, #tradesheet, #helpsheet, #mapsheet {
+          width: min(620px, 100%); max-height: calc(100vh - 20px);
+          border-radius: 14px 14px 0 0; border-bottom: 0;
+          padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        }
+        #buildsheet, #tradesheet { overflow-y: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><canvas id="game" width="960" height="540"></canvas></div>
+    <div id="hud">
+      <div id="topleft">
+        <div class="panel" id="readout">
+          <div class="row1"><b id="clock">08:00</b> <span class="dim" id="day">day 1</span> <span class="accent" id="level">Lv 1</span></div>
+          <div><span id="biome">Meadow</span> <span class="dim" id="weather">clear</span></div>
+          <div class="dim" id="coords">0, 0</div>
+        </div>
+
+        <div class="panel" id="vitals">
+          <div class="bar-row"><span class="k">BLOOD</span><div class="bar"><i id="hpfill"></i></div><span id="hpnum">100</span></div>
+          <div class="bar-row"><span class="k">FD</span><div class="bar"><i id="foodfill"></i></div></div>
+          <div class="bar-row"><span class="k">WT</span><div class="bar"><i id="waterfill"></i></div></div>
+          <div class="bar-row"><span class="k">HT</span><div class="bar"><i id="heatfill"></i></div></div>
+          <div class="bar-row"><span class="k">ST</span><div class="bar"><i id="stamfill"></i></div></div>
+          <div class="bar-row"><span class="k">XP</span><div class="bar xp"><i id="xpfill"></i></div></div>
+          <div id="statusline"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="gear">
+        <div class="gear-row"><span id="wname">Makarov</span><span id="wammo">8 / 0</span></div>
+        <div id="wsyms"><span class="wslot on full">1</span><span class="wslot">2</span><span class="wslot">3</span></div>
+        <div id="res">Wood 0 &middot; Scrap 0</div>
+        <div id="veh" hidden></div>
+      </div>
+
+      <div class="panel" id="stats">
+        <div class="stat" id="bagstat"><span class="k">Bag</span><span class="v" id="inv">0</span></div>
+        <div class="stat"><span class="k">Kills</span><span class="v" id="kills">0</span></div>
+        <div class="stat"><span class="k">Sites</span><span class="v" id="poi">0/0</span></div>
+      </div>
+
+      <div class="panel" id="sys">
+        <span class="dim" id="seed">seed 0000</span>
+        <button id="newrun" type="button">new run</button>
+      </div>
+
+      <div id="promptwrap">
+        <button id="prompt" type="button" hidden><span id="prompt-label">Interact</span></button>
+        <div id="hint"><em>WASD</em> move <span class="dim">&middot;</span> <em>Space</em> fire <span class="dim">&middot;</span> <em>J</em> melee <span class="dim">&middot;</span> <em>R</em> reload <span class="dim">&middot;</span> <em>1-3</em> guns <span class="dim">&middot;</span> <em>T</em> drive <span class="dim">&middot;</span> <em>B</em> build <span class="dim">&middot;</span> <em>E</em> interact <span class="dim">&middot;</span> <em>Z/X/C/V</em> eat/drink/bandage/meds <span class="dim">&middot;</span> <em>I</em> bag <span class="dim">&middot;</span> <em>P</em> map <span class="dim">&middot;</span> <em>H</em> help</div>
+      </div>
+
+      <div id="quickbar">
+        <button id="qheal" type="button"><b>Heal</b><small id="qhealcount">0</small></button>
+        <button id="qreload" type="button"><b>Reload</b><small></small></button>
+        <button id="qmelee" type="button"><b>Melee</b><small></small></button>
+        <button id="qaction" type="button"><b>Action</b><small id="qactionverb"></small></button>
+        <button id="qbag" type="button"><b>Bag</b><small id="qbagcount">0</small></button>
+        <button id="qmore" type="button"><b>More</b><small></small></button>
+      </div>
+
+      <div id="movestick" class="stick"><i></i></div>
+      <div id="aimstick" class="stick aim"><i></i></div>
+
+      <div id="pedals" aria-label="Driving pedals">
+        <button id="gaspedal" class="pedal gas" type="button">GAS</button>
+        <button id="brakepedal" class="pedal brake" type="button">BRAKE</button>
+      </div>
+
+      <div id="more">
+        <div id="moresheet" role="dialog" aria-modal="true" aria-labelledby="moretitle">
+          <div id="morehead">
+            <div>
+              <h2 id="moretitle">Actions</h2>
+              <div class="sub" id="moresub">Left thumb moves. Right thumb aims and fires.</div>
+            </div>
+            <button id="moreclose" type="button" aria-label="Close actions">&#215;</button>
+          </div>
+          <div id="moregrid">
+            <button id="moreEat" type="button">Eat<small>food</small></button>
+            <button id="moreDrink" type="button">Drink<small>water</small></button>
+            <button id="moreMeds" type="button">Meds<small>infection</small></button>
+            <button id="moreBuild" type="button">Build<small>structures</small></button>
+            <button id="moreDrive" type="button">Drive<small>truck</small></button>
+            <button id="moreSound" type="button">Sound<small>on</small></button>
+            <button id="moreHelp" type="button">Help<small>controls</small></button>
+            <button id="moreMap" type="button">Map<small>explore</small></button>
+            <button id="moreLight" type="button">Light<small>off</small></button>
+            <button id="moreLot" type="button">Lot<small>buy in town</small></button>
+            <button id="moreClaim" type="button">Claim<small>wild land</small></button>
+            <button id="moreInstall" type="button" hidden>Install<small>android app</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="actions">
+        <div id="uses">
+          <button id="eatbtn" type="button">Eat</button>
+          <button id="drinkbtn" type="button">Drink</button>
+          <button id="bandagebtn" type="button">Bandage</button>
+          <button id="medsbtn" type="button">Meds</button>
+          <button id="buildbtn" type="button">Build</button>
+          <button id="craftbtn" type="button">Craft</button>
+          <button id="reloadbtn" type="button">Reload</button>
+          <button id="drivebtn" type="button">Drive</button>
+          <button id="bagbtn" type="button">Bag</button>
+        </div>
+        <button id="attackbtn" type="button">Attack</button>
+      </div>
+
+      <div id="banner" hidden><div id="banner-title"></div><div id="banner-sub"></div></div>
+      <div id="toast" hidden></div>
+
+      <div id="inventory">
+        <div id="invsheet" role="dialog" aria-modal="true" aria-labelledby="invtitle">
+          <div id="invhead">
+            <div>
+              <h2 id="invtitle">Bag</h2>
+              <div id="invsummary">0 carried</div>
+            </div>
+            <button id="invclose" type="button" aria-label="Close bag">&#215;</button>
+          </div>
+          <div id="invbody">
+            <div id="invlayout">
+              <section id="invgear">
+                <div class="inv-section-title">Gear</div>
+                <div id="invdoll"></div>
+              </section>
+              <section id="invright">
+                <div>
+                  <div class="inv-section-title">Weapons</div>
+                  <div class="inv-grid" id="invweapons"></div>
+                </div>
+                <div id="invsupplies"></div>
+              </section>
+            </div>
+          </div>
+          <div id="invfoot">
+            <button id="invcraft" type="button">Craft bandage</button>
+            <button id="invclosebtn" type="button">Close</button>
+            <button id="invnewrun" type="button">New run</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="lootpanel">
+        <div id="lootsheet" role="dialog" aria-modal="true" aria-labelledby="loottitle">
+          <div id="loothead">
+            <div>
+              <h2 id="loottitle">Container</h2>
+              <div id="lootsub">Tap an item to move it.</div>
+            </div>
+            <button id="lootclose" type="button" aria-label="Close loot">&#215;</button>
+          </div>
+          <div class="loot-cols">
+            <section class="loot-side">
+              <div class="loot-side-title">Container</div>
+              <div id="lootcontainer" class="loot-list"></div>
+            </section>
+            <section class="loot-side">
+              <div class="loot-side-title">Your bag</div>
+              <div id="lootbag" class="loot-list"></div>
+            </section>
+          </div>
+          <div id="lootfoot">
+            <button id="loottakeall" type="button">Take all</button>
+            <button id="lootstoreall" type="button">Store all</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="trade">
+        <div id="tradesheet">
+          <h2 id="tradetitle">Shop</h2>
+          <div class="sub" id="tradesub">Gold buys goods. Shops restock at dawn.</div>
+          <div id="tradelist"></div>
+          <button id="questbtn" type="button">Ask about work</button>
+          <button id="tradeclose" type="button">Close</button>
+        </div>
+      </div>
+
+      <div id="build">
+        <div id="buildsheet">
+          <h2>Build</h2>
+          <div class="sub">B or Esc to close &middot; E to gather wood, scrap and berries</div>
+          <div id="buildlevel"></div>
+          <div id="buildlist"></div>
+        </div>
+      </div>
+      <div id="craft">
+        <div id="craftsheet">
+          <h2>Craft</h2>
+          <div class="sub">K or Esc to close &middot; hands, fire and workbench</div>
+          <div id="craftstation"></div>
+          <div id="craftlist"></div>
+        </div>
+      </div>
+      <div id="help">
+        <div id="helpsheet" role="dialog" aria-modal="true" aria-labelledby="helptitle">
+          <div id="helphead">
+            <div>
+              <h2 id="helptitle">How to survive</h2>
+              <div class="sub">Loot, stay warm, keep moving. Death is permanent.</div>
+            </div>
+            <button id="helpclose" type="button" aria-label="Close help">&#215;</button>
+          </div>
+          <div id="helpbody">
+            <div class="help-sec">
+              <h3>Controls</h3>
+              <p><kbd>WASD</kbd> move &middot; <kbd>Shift</kbd> sprint &middot; <kbd>Space</kbd> or click fire &middot; <kbd>J</kbd> melee &middot; <kbd>R</kbd> reload &middot; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> guns</p>
+              <p><kbd>E</kbd> interact &middot; <kbd>I</kbd> bag &middot; <kbd>Z</kbd> eat &middot; <kbd>X</kbd> drink &middot; <kbd>C</kbd> bandage &middot; <kbd>V</kbd> meds &middot; <kbd>B</kbd> build &middot; <kbd>K</kbd> craft &middot; <kbd>T</kbd> drive</p>
+              <p><kbd>P</kbd> map &middot; <kbd>H</kbd> help &middot; <kbd>L</kbd> flashlight &middot; <kbd>M</kbd> mute &middot; <kbd>Esc</kbd> close menus</p>
+              <p>On a phone: left thumb walks, right thumb aims and fires, Action does whatever the prompt says.</p>
+            </div>
+            <div class="help-sec">
+              <h3>Survival</h3>
+              <ul>
+                <li>Food and water drain all day. Eat and drink before the bars run dry.</li>
+                <li>Warmth falls at night and in rain. Stand by a fire or sleep in the camper.</li>
+                <li>Damage is blood loss. Open the bag to read your blood volume, see which limb is wounded and strap a tourniquet on arms or legs.</li>
+                <li>Bandage bleeding early. Antibiotics cut infection before it spreads.</li>
+                <li>Seasons turn every day: winter burns warmth and food, summer burns water.</li>
+                <li>Open containers and bodies, then take what you need. Your bag has limited room.</li>
+                <li>Shots are loud and draw the infected. Melee is quiet but costs stamina.</li>
+              </ul>
+            </div>
+            <div class="help-sec">
+              <h3>Getting stronger</h3>
+              <p>You earn XP by surviving days, discovering places, killing infected, building and cooking. Each level gives a permanent perk: health, stamina, carry room, damage and armor.</p>
+            </div>
+            <div class="help-sec">
+              <h3>Base and travel</h3>
+              <p>The camper at camp is your mobile base: drive it, sleep in it, cook, refill water and store loot. Towns hold shops, clinics, police stations and military posts with better gear.</p>
+              <p>Towns are not empty. Settlers walk between their homes and work. Put down raiders to earn their trust, then ask one to travel and fight with you. Weld scrap plates onto the camper to survive crashes and run-downs.</p>
+            </div>
+          </div>
+          <button id="helpok" type="button">Got it</button>
+        </div>
+      </div>
+
+      <div id="map">
+        <div id="mapsheet" role="dialog" aria-modal="true" aria-labelledby="maptitle">
+          <div id="maphead">
+            <div>
+              <h2 id="maptitle">Map</h2>
+              <div class="sub" id="mapsub">Hollow markers are places you have not reached yet.</div>
+            </div>
+            <button id="mapclose" type="button" aria-label="Close map">&#215;</button>
+          </div>
+          <canvas id="mapcanvas" width="640" height="640"></canvas>
+          <div id="maplegend">
+            <span><i style="background:#f0c463"></i>discovered</span>
+            <span><i style="background:#101411;border:1px solid #f0c463"></i>unknown</span>
+            <span><i style="background:#ffffff"></i>you</span>
+            <span><i style="background:#9fc3c9;border-radius:2px"></i>camper</span>
+            <span><i style="background:#b4cddc;border-radius:2px"></i>camp</span>
+          </div>
+        </div>
+      </div>
+      <div id="loot" hidden></div>
+
+      <div id="diag" hidden>boot</div>
+    </div>
+    <div id="death" hidden>
+      <div id="deathcard">
+        <div id="deathtitle">You died</div>
+        <div id="deathsub">The infected got you. Every run starts again from nothing.</div>
+        <button id="retry" type="button">New run</button>
+      </div>
+    </div>
+    <div id="boot">surviving landscape</div>
+    <script>
+      if ("serviceWorker" in navigator && location.protocol === "https:") {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        });
+      }
+    </script>
+    <script type="module" src="/src/game/main.ts"></script>
+  </body>
+</html>

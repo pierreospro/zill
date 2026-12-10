@@ -50,6 +50,7 @@ import {
   WORLD_PX,
   WORLD_TILES,
 } from "../src/sim/world";
+import { DAY_ZERO_BEATS } from "../src/sim/dayzero";
 import { parseSave, restore, serialize } from "../src/sim/save";
 
 /** Towns are zombie-free, so combat tests step just outside the safe ring. */
@@ -974,6 +975,10 @@ describe("infected and combat", () => {
     const count = (clock: number): number => {
       const w = generateWorld(20261130);
       const s = createState(w);
+      clearRun(w, s);
+      // The scripted Day Zero morning adds hordes on its own schedule; this test
+      // is about the base day/night spawn curve, so the script is switched off.
+      s.dayZero.fired = DAY_ZERO_BEATS.map((b) => b.key);
       s.clock = clock;
       s.player.maxHp = 1e9;
       s.player.hp = 1e9;

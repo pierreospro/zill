@@ -13,12 +13,15 @@
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <title>Project Zill — 1998</title>
     <style>
-      :root { color-scheme: dark; --panel: rgba(13, 17, 16, 0.66); --line: rgba(232, 226, 212, 0.14); --ink: #ece6d8; --dim: #9aa39b; --accent: #f0c463; }
+      :root { color-scheme: dark; --panel: rgba(13, 17, 16, 0.66); --line: rgba(232, 226, 212, 0.14); --ink: #ece6d8; --dim: #9aa39b; --accent: #f0c463;
+        /* Voix 02 Seinely : Satoshi pour l'UI, Clash Display pour les titres. */
+        --sans: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --display: "Clash Display", "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
       * { box-sizing: border-box; }
       html, body {
         margin: 0; padding: 0; height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none;
         background: #0d1110; color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        font-family: var(--sans);
         -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
       }
       #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -384,7 +387,7 @@
       }
       #death[hidden] { display: none; }
       #deathcard { text-align: center; padding: 26px 30px; border: 1px solid rgba(232,226,212,0.16); border-radius: 12px; background: rgba(13,17,16,0.9); max-width: 320px; }
-      #deathtitle { font-size: 26px; font-weight: 600; letter-spacing: 0.03em; color: #e8b9ad; }
+      #deathtitle { font-family: var(--display); font-size: 26px; font-weight: 600; letter-spacing: 0.01em; color: #e8b9ad; }
       #deathsub { margin-top: 6px; font-size: 12.5px; color: var(--dim); line-height: 1.6; }
       #retry {
         margin-top: 16px; pointer-events: auto; cursor: pointer; font: inherit; color: #1a1a12;
@@ -401,7 +404,7 @@
         padding: 15px 17px; box-shadow: 0 22px 70px rgba(0,0,0,0.58);
       }
       #helphead, #maphead { display: flex; align-items: flex-start; gap: 10px; }
-      #helphead h2, #maphead h2 { margin: 0; font-size: 16px; letter-spacing: 0.04em; color: #ece6d8; }
+      #helphead h2, #maphead h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: 0.005em; color: #ece6d8; }
       #helphead .sub, #maphead .sub { font-size: 10.5px; color: rgba(236,230,216,0.58); margin-top: 2px; }
       #helpclose, #mapclose { margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(232,226,212,0.2); background: rgba(232,226,212,0.08); color: #ece6d8; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
       #helpbody { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
@@ -524,7 +527,7 @@
       <div id="topleft">
         <div class="panel" id="readout">
           <div class="row1"><b id="clock">08:00</b> <span class="dim" id="day">day 1</span> <span class="accent" id="level">Lv 1</span></div>
-          <div><span id="biome">Meadow</span> <span class="dim" id="weather">clear</span></div>
+          <div><span id="biome">Prairie</span> <span class="dim" id="weather">ciel clair</span></div>
           <div class="dim" id="coords">0, 0</div>
         </div>
 
@@ -561,7 +564,7 @@
       </div>
 
       <div class="panel" id="stats">
-        <div class="stat" id="bagstat"><span class="k">Bag</span><span class="v" id="inv">0</span></div>
+        <div class="stat" id="bagstat"><span class="k">SAC</span><span class="v" id="inv">0</span></div>
         <div class="stat"><span class="k">Kills</span><span class="v" id="kills">0</span></div>
         <div class="stat"><span class="k">Sites</span><span class="v" id="poi">0/0</span></div>
       </div>
@@ -577,12 +580,12 @@
       </div>
 
       <div id="quickbar">
-        <button id="qheal" type="button"><b>Heal</b><small id="qhealcount">0</small></button>
-        <button id="qreload" type="button"><b>Reload</b><small></small></button>
-        <button id="qmelee" type="button"><b>Melee</b><small></small></button>
-        <button id="qaction" type="button"><b>Action</b><small id="qactionverb"></small></button>
-        <button id="qbag" type="button"><b>Bag</b><small id="qbagcount">0</small></button>
-        <button id="qmore" type="button"><b>More</b><small></small></button>
+        <button id="qheal" type="button"><b>SOIGNER</b><small id="qhealcount">0</small></button>
+        <button id="qreload" type="button"><b>RECHARGER</b><small></small></button>
+        <button id="qmelee" type="button"><b>MÊLÉE</b><small></small></button>
+        <button id="qaction" type="button"><b>ACTION</b><small id="qactionverb"></small></button>
+        <button id="qbag" type="button"><b>SAC</b><small id="qbagcount">0</small></button>
+        <button id="qmore" type="button"><b>PLUS</b><small></small></button>
       </div>
 
       <div id="movestick" class="stick"><i></i></div>
@@ -627,9 +630,9 @@
           <button id="medsbtn" type="button">Meds</button>
           <button id="buildbtn" type="button">Build</button>
           <button id="craftbtn" type="button">Craft</button>
-          <button id="reloadbtn" type="button">Reload</button>
+          <button id="reloadbtn" type="button">Recharger</button>
           <button id="drivebtn" type="button">Drive</button>
-          <button id="bagbtn" type="button">Bag</button>
+          <button id="bagbtn" type="button">Sac</button>
         </div>
         <button id="attackbtn" type="button">Attack</button>
       </div>
@@ -641,7 +644,7 @@
         <div id="invsheet" role="dialog" aria-modal="true" aria-labelledby="invtitle">
           <div id="invhead">
             <div>
-              <h2 id="invtitle">Bag</h2>
+              <h2 id="invtitle">Sac</h2>
               <div id="invsummary">0 carried</div>
             </div>
             <button id="invclose" type="button" aria-label="Close bag">&#215;</button>

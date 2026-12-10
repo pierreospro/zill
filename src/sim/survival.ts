@@ -169,7 +169,8 @@ export function nightNow(clock: number): number {
   return (1 - Math.cos(((h - 13) / 24) * Math.PI * 2)) / 2;
 }
 
-export const SEASONS = ["Spring", "Summer", "Autumn", "Winter"] as const;
+// Day 1 is the morning of the outbreak, October 1998: the run starts in autumn.
+export const SEASONS = ["Automne", "Hiver", "Printemps", "Été"] as const;
 export type Season = (typeof SEASONS)[number];
 
 export function seasonIndex(day: number): number {
@@ -186,8 +187,8 @@ export function weatherAt(seed: number, day: number): "clear" | "rain" | "fog" {
   h = h ^ (h >>> 13);
   const r = (h >>> 0) / 4294967296;
   const season = seasonIndex(day);
-  const rain = season === 2 ? 0.34 : season === 3 ? 0.14 : 0.22;
-  const fog = season === 3 ? 0.16 : 0.14;
+  const rain = season === 0 ? 0.34 : season === 1 ? 0.14 : 0.22;
+  const fog = season === 1 ? 0.16 : 0.14;
   if (r < rain) return "rain";
   if (r < rain + fog) return "fog";
   return "clear";
@@ -259,9 +260,10 @@ export function updateVitals(s: GameState, w: World, dt: number): void {
 
   const ration = drainMul(levelForXp(s.xp));
   const season = seasonIndex(s.day);
-  const foodMul = season === 3 ? 1.22 : season === 2 ? 1.08 : 1;
-  const waterMul = season === 1 ? 1.24 : season === 3 ? 0.86 : 1;
-  const coldMul = season === 3 ? 1.55 : season === 2 ? 1.18 : season === 1 ? 0.78 : 1;
+  // 0 autumn, 1 winter, 2 spring, 3 summer.
+  const foodMul = season === 1 ? 1.22 : season === 0 ? 1.08 : 1;
+  const waterMul = season === 3 ? 1.24 : season === 1 ? 0.86 : 1;
+  const coldMul = season === 1 ? 1.55 : season === 0 ? 1.18 : season === 3 ? 0.78 : 1;
   v.food = Math.max(0, v.food - 4.2 * hours * ration * foodMul);
   v.water = Math.max(0, v.water - 6.4 * hours * ration * waterMul);
 

@@ -1027,9 +1027,11 @@ export function generateWorld(seed: number): World {
   // You start in the largest town closest to the map centre, not in a field.
   const towns = pois.filter((p) => p.kind === "town");
   if (towns.length > 0) {
+    // toSorted() sorts a copy; Array.prototype.sort would mutate the filtered
+    // array in place, which is fine here only by accident of `towns` being a
+    // fresh result — toSorted() states the intent (ES2023, lib bumped below).
     const home = towns
-      .slice()
-      .sort((a, b) => Math.hypot(a.x - world.spawn.x, a.y - world.spawn.y) - Math.hypot(b.x - world.spawn.x, b.y - world.spawn.y))[0]!;
+      .toSorted((a, b) => Math.hypot(a.x - world.spawn.x, a.y - world.spawn.y) - Math.hypot(b.x - world.spawn.x, b.y - world.spawn.y))[0]!;
     // Day Zero starts in the street, inside the town ring, not out in the fields
     // at its edge. Buildings are generated lazily, so the exact house is not
     // known yet; the main crossing of the town always is.
